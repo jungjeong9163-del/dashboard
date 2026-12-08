@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경영 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --track: #eeeeee;
+    --ok: #1a9e3a;
+    --warn: #e5a400;
+    --bad: #d93025;
+    --ok-ink: #006c10;
+    --warn-ink: #8a5a00;
+    --bad-ink: #b3261e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    padding: 32px 24px 48px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .back { display: inline-block; font-size: 13px; color: var(--ink-2); text-decoration: none; margin-bottom: 6px; }
+  .back:hover { color: var(--ink); }
+  h1 { font-size: 26px; font-weight: 700; }
+  .sub { color: var(--ink-2); font-size: 14px; margin-top: 4px; }
+  .updated { color: var(--ink-2); font-size: 13px; }
+
+  .grid { display: grid; gap: 16px; }
+  .areas { grid-template-columns: repeat(5, 1fr); margin-bottom: 16px; }
+  .two { grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid #ececec;
+    border-radius: 14px;
+    padding: 20px 22px;
+    min-width: 0;
+  }
+  h2 { font-size: 17px; font-weight: 700; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; gap: 8px; flex-wrap: wrap; }
+  .card-head .note { font-size: 12px; color: var(--ink-2); }
+
+  /* 1. 영역 카드 */
+  a.area {
+    display: flex; flex-direction: column; text-decoration: none; color: inherit;
+    padding: 0 18px 16px; overflow: hidden; transition: transform .15s, box-shadow .15s;
+  }
+  a.area::before { content: ""; display: block; height: 6px; margin: 0 -18px 16px; background: var(--c); }
+  a.area:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.06); }
+  .area .name { font-size: 14px; font-weight: 600; color: var(--ink-2); display: flex; justify-content: space-between; }
+  .area .name span { font-weight: 500; font-size: 12px; }
+  .area .big { font-size: 28px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .area .big small { font-size: 15px; font-weight: 600; margin-left: 2px; }
+  .area .desc { font-size: 13px; color: var(--ink-2); margin-top: 6px; line-height: 1.45; flex: 1; }
+  .light { display: flex; align-items: center; gap: 7px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1f1f1; font-size: 13px; font-weight: 600; }
+  .light i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .light.ok i { background: var(--ok); }   .light.ok { color: var(--ok-ink); }
+  .light.warn i { background: var(--warn); } .light.warn { color: var(--warn-ink); }
+  .light.bad i { background: var(--bad); }  .light.bad { color: var(--bad-ink); }
+  .light.none i { background: var(--axis); } .light.none { color: var(--ink-2); }
+  .light b { font-weight: 500; color: var(--ink-2); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  /* 2. 달성률 막대 */
+  .ach-row { display: grid; grid-template-columns: 64px 1fr 92px; align-items: center; gap: 12px; padding: 9px 0; }
+  .ach-row .lbl { font-size: 14px; font-weight: 600; }
+  .ach-track { position: relative; height: 16px; background: var(--track); border-radius: 4px; }
+  .ach-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+  .ach-100 { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); opacity: .55; }
+  .ach-val { font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ach-val i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .ach-axis { display: grid; grid-template-columns: 64px 1fr 92px; gap: 12px; margin-top: 4px; }
+  .ach-axis div { position: relative; height: 16px; font-size: 11px; color: var(--ink-2); }
+  .ach-axis div span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+  /* 3. 이번 달 변화 */
+  .chg { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
+  .chg + .chg { border-top: 1px solid #f1f1f1; }
+  .chg .no { width: 28px; height: 28px; border-radius: 50%; background: #f1f1f1; font-size: 14px; font-weight: 700; display: grid; place-items: center; flex: none; }
+  .chg .txt { flex: 1; min-width: 0; }
+  .chg .txt b { font-size: 15px; }
+  .chg .txt p { font-size: 13px; color: var(--ink-2); margin-top: 3px; }
+  .chg .v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chg .v strong { display: block; font-size: 18px; }
+  .chg .v span { font-size: 12px; font-weight: 600; }
+  .good { color: var(--ok-ink); }
+  .badc { color: var(--bad-ink); }
+  .flat { color: var(--ink-2); }
+
+  /* 4. 추이 */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin-bottom: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 16px; height: 3px; border-radius: 2px; }
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { font-family: inherit; }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10;
+    background: #191919; color: #fff; font-size: 13px; line-height: 1.6;
+    padding: 8px 11px; border-radius: 8px; opacity: 0; transition: opacity .1s;
+    white-space: nowrap;
+  }
+  #tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  #error {
+    display: none; background: #fff4f4; border: 1px solid #f3c4c4; color: #8a1f1f;
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; font-size: 14px; line-height: 1.6;
+  }
+  #error code { background: #fde3e3; padding: 1px 5px; border-radius: 4px; }
+
+  @media (max-width: 1080px) {
+    .areas { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 760px) {
+    body { padding: 20px 14px 40px; }
+    .two { grid-template-columns: 1fr; }
+    .areas { grid-template-columns: 1fr 1fr; }
+    .area .big { font-size: 24px; }
+  }
+  @media (max-width: 400px) {
+    .areas { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="../">← 전체 대시보드</a>
+      <h1>경영 대시보드</h1>
+      <p class="sub" id="sub">지금 빨간불 켜진 곳은 어디인가? 이번 달 뭐가 달라졌나? · 카드를 누르면 자세한 대시보드로 가요</p>
+    </div>
+    <p class="updated" id="updated">불러오는 중…</p>
+  </header>
+
+  <div id="error"></div>
+
+  <!-- 1. 영역 카드 5개 + 신호등 -->
+  <section class="grid areas" id="areas"></section>
+
+  <!-- 2·3. 달성률 + 이번 달 변화 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head"><h2>목표 달성률</h2><span class="note">세로선 = 100% (목표)</span></div>
+      <div id="ach"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>이번 달 변화 TOP 3</h2><span class="note">전월 대비 변화율이 큰 순</span></div>
+      <div id="changes"></div>
+    </div>
+  </section>
+
+  <!-- 4. 6개월 추이 -->
+  <section class="card">
+    <div class="card-head"><h2>6개월 종합 추이</h2><span class="note" id="trend-note"></span></div>
+    <div class="legend" id="trend-legend"></div>
+    <svg id="trend" role="img" aria-label="매출·영업이익·광고비 6개월 추이"></svg>
+  </section>
+</div>
+
+<div id="tip"></div>
+
+<!-- Supabase 불러오기 (빌드·설치 없이 CDN으로) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ▼ 창고 주소와 열쇠 (공개용 publishable 키 — 읽기 전용 보안이 켜져 있음)
+  const SUPABASE_URL = "https://gzzhnqdmssdustxzireu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_SywP0XeO6iNSOIBrk9vKFQ_571OrWmo";
+
+  const $ = (id) => document.getElementById(id);
+
+  let db = null;
+  if (typeof supabase !== "undefined") {
+    const { createClient } = supabase;
+    db = createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+
+  // ▼ 영역 5개 (exec_target의 area 이름과 짝을 맞춤). lowerBetter = 낮을수록 좋은 지표
+  const AREAS = [
+    { key: "매출",     card: "매출",   color: "#257de0", link: "../sales/" },
+    { key: "ROAS",     card: "광고비", color: "#f47230", link: "../marketing/" },
+    { key: "신규고객", card: "고객",   color: "#00b894", link: "../customer/" },
+    { key: "영업이익", card: "이익",   color: "#0aac23", link: "../pl/" },
+    { key: "인건비율", card: "인력",   color: "#8b5cf6", link: "../hr/", lowerBetter: true },
+  ];
+  const LIGHT = { ok: "정상", warn: "주의", bad: "경고", none: "목표 없음" };
+
+  const fmt = (n) => Math.round(n).toLocaleString("ko-KR");
+  const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR");
+
+  const tip = $("tip");
+  function showTip(e, html) {
+    tip.innerHTML = html;
+    tip.style.opacity = 1;
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = Math.max(8, x) + "px";
+    tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+  function bindTip(el, html) {
+    el.addEventListener("mousemove", (e) => showTip(e, typeof html === "function" ? html(e) : html));
+    el.addEventListener("mouseleave", hideTip);
+  }
+
+  function showError(msg) {
+    const box = $("error");
+    box.style.display = "block";
+    box.innerHTML = `<b>숫자를 불러오지 못했어요.</b><br>오류 내용: <code>${msg}</code><br>` +
+      (msg.includes("permission denied")
+        ? "→ Supabase SQL Editor에서 <code>grant select on exec_target to anon;</code> 을 실행한 뒤 새로고침하세요."
+        : msg.includes("does not exist") || msg.includes("Could not find")
+        ? "→ 아직 없는 표가 있어요. 경영 SQL(또는 앞 단계 SQL)을 Supabase SQL Editor에서 먼저 실행하세요."
+        : "→ 이 빨간 상자 내용을 그대로 복사해서 Claude에게 보여 주세요.");
+    $("updated").textContent = "불러오기 실패";
+  }
+
+  async function load() {
+    if (!db) { showError("Supabase 도구를 불러오지 못했어요 (인터넷 연결을 확인하세요)"); return; }
+    const q = (t) => db.from(t).select("*").order("sort_order", { ascending: true });
+    const res = await Promise.all(["sales_monthly", "marketing_monthly", "customer_summary", "pl_summary", "hr_monthly", "exec_target"].map(q));
+    const bad = res.find((r) => r.error);
+    if (bad) { showError(bad.error.message); return; }
+    const [sales, mkt, cust, pl, hr, target] = res.map((r) => r.data);
+    if (!sales.length || !mkt.length || !cust.length || !pl.length || !hr.length) { showError("표에 숫자가 비어 있어요"); return; }
+
+    render({ sales, mkt, cust, pl, hr, target });
+
+    const now = new Date();
+    $("updated").textContent = `업데이트 ${now.toLocaleDateString("ko-KR")} ${now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+
+  const last = (a) => a[a.length - 1];
+  const prev = (a) => (a.length > 1 ? a[a.length - 2] : null);
+  const op = (r) => r.revenue - r.cogs - r.sga - r.other_cost;   // 영업이익
+  const opm = (r) => (r.revenue ? (op(r) / r.revenue) * 100 : 0); // 영업이익률
+  const payRatio = (r) => (r.revenue ? (r.payroll / r.revenue) * 100 : 0);
+
+  let cache = null;
+  window.addEventListener("resize", () => { if (cache) render(cache); });
+
+  function render(d) {
+    cache = d;
+    const s = last(d.sales), m = last(d.mkt), c = last(d.cust), p = last(d.pl), h = last(d.hr);
+    $("sub").innerHTML = `${s.month} 기준 · 지금 빨간불 켜진 곳은 어디인가? 이번 달 뭐가 달라졌나? · 카드를 누르면 자세한 대시보드로 가요`;
+
+    // 영역별 실제값 + 카드 문구
+    const actual = {
+      "매출":     { v: s.revenue,  big: `${fmt(s.revenue)}<small>만원</small>` },
+      "ROAS":     { v: m.roas,     big: `ROAS ${fmt(m.roas)}<small>%</small>`, desc: `광고비 ${fmt(m.spend)}만원` },
+      "신규고객": { v: c.new_customers, big: `신규 ${fmt(c.new_customers)}<small>명</small>`, desc: `이탈률 ${fmt1(c.churn_rate)}%` },
+      "영업이익": { v: op(p),      big: `${fmt(op(p))}<small>만원</small>`, desc: `영업이익률 ${fmt1(opm(p))}%` },
+      "인건비율": { v: payRatio(h), big: `인건비 ${fmt1(payRatio(h))}<small>%</small>`, desc: `재직 ${fmt(h.headcount)}명` },
+    };
+    const unit = { "매출": "만원", "ROAS": "%", "신규고객": "명", "영업이익": "만원", "인건비율": "%" };
+
+    const rows = AREAS.map((a, i) => {
+      const t = d.target.find((r) => r.area === a.key) || null;
+      const act = actual[a.key];
+      let ach = null, state = "none";
+      if (t && +t.target) {
+        ach = a.lowerBetter ? (act.v > 0 ? (+t.target / act.v) * 100 : 999) : (act.v / +t.target) * 100;
+        state = ach >= +t.green ? "ok" : ach >= +t.yellow ? "warn" : "bad";
+      }
+      const tgtText = t ? (a.lowerBetter ? `기준 ${fmt1(+t.target)}${unit[a.key]} 이하` : `목표 ${fmt(+t.target)}${unit[a.key]}`) : "목표 없음";
+      return { ...a, t, act, ach, state, tgtText };
+    });
+
+    drawAreas(rows);
+    drawAch(rows);
+    drawChanges(d);
+    drawTrend(d);
+  }
+
+  // 1. 영역 카드
+  function drawAreas(rows) {
+    $("areas").innerHTML = rows.map((r) => {
+      const desc = r.act.desc ? `${r.act.desc} · ${r.tgtText}` : r.tgtText;
+      return `<a class="card area" href="${r.link}" style="--c:${r.color}">
+        <p class="name">${r.card}<span>자세히 →</span></p>
+        <p class="big">${r.act.big}</p>
+        <p class="desc">${desc}</p>
+        <p class="light ${r.state}"><i></i>${LIGHT[r.state]}${r.ach !== null ? `<b>달성 ${Math.floor(Math.min(r.ach, 999))}%</b>` : ""}</p>
+      </a>`;
+    }).join("");
+  }
+
+  // 2. 목표 달성률 가로 막대
+  function drawAch(rows) {
+    const vals = rows.filter((r) => r.ach !== null).map((r) => Math.min(r.ach, 999));
+    const max = Math.max(120, Math.ceil((Math.max(...vals, 0) + 5) / 20) * 20);
+    const pos = (v) => `${(v / max) * 100}%`;
+    let h = rows.map((r, i) => {
+      const w = r.ach === null ? 0 : Math.min(r.ach, max);
+      return `<div class="ach-row" data-i="${i}">
+        <span class="lbl">${r.card}</span>
+        <div class="ach-track"><div class="ach-fill" style="width:${pos(w)};background:${r.color}"></div><div class="ach-100" style="left:calc(${pos(100)} - 1px)"></div></div>
+        <span class="ach-val">${r.ach === null ? '<span class="flat">–</span>' : `<i style="background:var(--${r.state === "ok" ? "ok" : r.state === "warn" ? "warn" : "bad"})"></i>${Math.floor(Math.min(r.ach, 999))}%`}</span>
+      </div>`;
+    }).join("");
+    const ticks = [];
+    const trackW = $("ach").clientWidth - 64 - 92 - 24; // 막대 길이(픽셀). 좁으면 눈금을 덜 찍음
+    for (let v = 0; v <= max; v += max > 160 || trackW < 260 ? 50 : 20) ticks.push(v);
+    h += `<div class="ach-axis"><span></span><div>${ticks.map((v) => `<span style="left:${pos(v)}">${v}%</span>`).join("")}</div><span></span></div>`;
+    $("ach").innerHTML = h;
+    $("ach").querySelectorAll(".ach-row").forEach((el) => {
+      const r = rows[+el.dataset.i];
+      if (!r.t) return;
+      bindTip(el, `<b>${r.card} (${r.key})</b><br>달성률 ${fmt1(r.ach)}% → ${LIGHT[r.state]}<br>정상 ${r.t.green}% 이상 · 주의 ${r.t.yellow}% 이상` +
+        (r.lowerBetter ? `<br>낮을수록 좋은 지표라 기준 ÷ 실제로 계산` : ""));
+    });
+  }
+
+  // 3. 이번 달 변화 TOP 3
+  function drawChanges(d) {
+    const items = [];
+    const add = (name, list, get, goodUp, show) => {
+      const cur = last(list), pr = prev(list);
+      if (!pr) return;
+      const a = get(pr), b = get(cur);
+      if (!a) return;
+      const pct = ((b - a) / Math.abs(a)) * 100;
+      items.push({ name, pct, goodUp, desc: `${show(a)} → 이번 달 ${show(b)}` });
+    };
+    add("매출", d.sales, (r) => r.revenue, true, (v) => `${fmt(v)}만원`);
+    add("ROAS", d.mkt, (r) => r.roas, true, (v) => `${fmt(v)}%`);
+    add("이탈률", d.cust, (r) => r.churn_rate, false, (v) => `${fmt1(v)}%`);
+    add("영업이익률", d.pl, opm, true, (v) => `${fmt1(v)}%`);
+    add("인건비 비중", d.hr, payRatio, false, (v) => `${fmt1(v)}%`);
+    items.sort((x, y) => Math.abs(y.pct) - Math.abs(x.pct));
+
+    $("changes").innerHTML = items.slice(0, 3).map((it, i) => {
+      const up = it.pct > 0, zero = Math.abs(it.pct) < 0.05;
+      const good = up === it.goodUp;
+      const cls = zero ? "flat" : good ? "good" : "badc";
+      const word = zero ? "변화 없음" : good ? "좋아짐" : "나빠짐";
+      return `<div class="chg">
+        <span class="no">${i + 1}</span>
+        <div class="txt"><b>${it.name}</b><p>전월 ${it.desc}</p></div>
+        <div class="v ${cls}"><strong>${zero ? "–" : (up ? "▲ " : "▼ ") + Math.abs(it.pct).toFixed(1) + "%"}</strong><span>${zero ? "" : good ? "✓ " : "⚠ "}${word}</span></div>
+      </div>`;
+    }).join("") || `<p class="flat">비교할 전월 숫자가 아직 없어요.</p>`;
+  }
+
+  // 4. 6개월 종합 추이 — 세 숫자는 크기가 너무 달라서 첫 달을 100으로 맞춰 비교 (한 축)
+  function drawTrend(d) {
+    const months = d.sales.slice(-6).map((r) => r.month);
+    const byMonth = (list, get) => months.map((mo) => { const r = list.find((x) => x.month === mo); return r ? get(r) : null; });
+    const series = [
+      { name: "매출",     color: "#257de0", raw: byMonth(d.sales, (r) => r.revenue) },
+      { name: "영업이익", color: "#0aac23", raw: byMonth(d.pl, op) },
+      { name: "광고비",   color: "#f47230", raw: byMonth(d.mkt, (r) => r.spend) },
+    ];
+    // 첫 달 값이 0 이하이면 지수로 못 바꾸니 실제 금액 그대로 그림
+    const indexed = series.every((s) => s.raw[0] !== null && s.raw[0] > 0);
+    series.forEach((s) => { s.val = s.raw.map((v) => (v === null ? null : indexed ? (v / s.raw[0]) * 100 : v)); });
+    $("trend-note").textContent = indexed
+      ? `크기가 다른 세 숫자를 비교하려고 ${months[0]} = 100으로 맞췄어요 (예: 150 = 1.5배)`
+      : "단위: 만원";
+    $("trend-legend").innerHTML = series.map((s) => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("");
+
+    const svg = $("trend");
+    const W = Math.max(300, svg.parentElement.clientWidth - 44), H = 280, L = 44, R = 78, T = 14, B = 30;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    const pw = W - L - R, ph = H - T - B;
+    const all = series.flatMap((s) => s.val).filter((v) => v !== null);
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const span0 = hi - lo || 1;
+    const rawStep = span0 / 4, mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= rawStep);
+    lo = Math.floor((lo - span0 * 0.05) / step) * step;
+    hi = Math.ceil((hi + span0 * 0.05) / step) * step;
+    if (indexed) lo = Math.min(lo, 100);
+    const n = months.length;
+    const x = (i) => L + (n === 1 ? pw / 2 : (pw * i) / (n - 1));
+    const y = (v) => T + ph - ((v - lo) / (hi - lo)) * ph;
+
+    let s = "";
+    for (let v = lo; v <= hi + 1e-9; v += step) {
+      const base = indexed && Math.abs(v - 100) < 1e-9;
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${base ? "var(--axis)" : "var(--grid)"}"${base ? ' stroke-dasharray="4 3"' : ""}/>`;
+      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${fmt(v)}</text>`;
+    }
+    months.forEach((mo, i) => {
+      s += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${i === n - 1 ? "var(--ink)" : "var(--ink-2)"}" font-weight="${i === n - 1 ? 700 : 400}">${mo}</text>`;
+    });
+    // 선
+    series.forEach((se) => {
+      let dPath = "", pen = false;
+      se.val.forEach((v, i) => {
+        if (v === null) { pen = false; return; }
+        dPath += `${pen ? "L" : "M"}${x(i)},${y(v)} `;
+        pen = true;
+      });
+      s += `<path d="${dPath}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    });
+    // 끝점 + 오른쪽 이름표 (겹치지 않게 밀어냄)
+    const ends = series.map((se) => {
+      let i = se.val.length - 1; while (i >= 0 && se.val[i] === null) i--;
+      return i < 0 ? null : { se, i, yy: y(se.val[i]) };
+    }).filter(Boolean).sort((a, b) => a.yy - b.yy);
+    ends.forEach((e, k) => { e.ly = k === 0 ? e.yy : Math.max(e.yy, ends[k - 1].ly + 16); });
+    ends.forEach((e) => {
+      s += `<circle cx="${x(e.i)}" cy="${e.yy}" r="4.5" fill="${e.se.color}" stroke="#fff" stroke-width="2"/>`;
+      s += `<text x="${x(e.i) + 10}" y="${e.ly + 4}" font-size="12" font-weight="600" fill="var(--ink)">${e.se.name} ${indexed ? fmt(e.se.val[e.i]) : ""}</text>`;
+    });
+    // 마우스 따라다니는 세로선
+    s += `<line id="cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="var(--ink-2)" stroke-width="1" opacity="0"/>`;
+    s += `<g id="cross-dots"></g>`;
+    s += `<rect id="hit" x="${L - 10}" y="${T}" width="${pw + 20}" height="${ph}" fill="transparent"/>`;
+    svg.innerHTML = s;
+
+    const cross = svg.querySelector("#cross"), dots = svg.querySelector("#cross-dots"), hit = svg.querySelector("#hit");
+    hit.addEventListener("mousemove", (e) => {
+      const box = svg.getBoundingClientRect();
+      const px = ((e.clientX - box.left) / box.width) * W;
+      const i = Math.max(0, Math.min(n - 1, Math.round(((px - L) / pw) * (n - 1))));
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("opacity", 0.5);
+      dots.innerHTML = series.filter((se) => se.val[i] !== null).map((se) =>
+        `<circle cx="${x(i)}" cy="${y(se.val[i])}" r="4.5" fill="${se.color}" stroke="#fff" stroke-width="2"/>`).join("");
+      showTip(e, `<b>${months[i]}</b><br>` + series.map((se) =>
+        `<i style="background:${se.color}"></i>${se.name} ${se.raw[i] === null ? "–" : fmt(se.raw[i]) + "만원"}${indexed && se.val[i] !== null ? ` <span style="opacity:.7">(${fmt(se.val[i])})</span>` : ""}`).join("<br>"));
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); dots.innerHTML = ""; hideTip(); });
+  }
+
+  load().catch((e) => showError(e.message || String(e)));
+</script>
+</body>
+</html>
