@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고객 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --teal: #00b894;
+    --teal-soft: #8fdcc8;
+    --teal-ink: #00775f;
+    --track: #eeeeee;
+    --bad: #c0392b;
+    --good: #006c10;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    padding: 32px 24px 48px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .back { display: inline-block; font-size: 13px; color: var(--ink-2); text-decoration: none; margin-bottom: 6px; }
+  .back:hover { color: var(--teal-ink); }
+  h1 { font-size: 26px; font-weight: 700; }
+  .sub { color: var(--ink-2); font-size: 14px; margin-top: 4px; }
+  .updated { color: var(--ink-2); font-size: 13px; }
+
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: 1.3fr 1fr 1fr 1fr; margin-bottom: 16px; }
+  .two { grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid #ececec;
+    border-radius: 14px;
+    padding: 20px 22px;
+    min-width: 0;
+  }
+  .label { font-size: 14px; color: var(--ink-2); font-weight: 500; }
+  .value { font-size: 30px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .value small { font-size: 16px; font-weight: 600; margin-left: 2px; }
+  .hero .value { font-size: 48px; }
+  .hint { font-size: 13px; color: var(--ink-2); margin-top: 8px; }
+  .hint b { color: var(--teal-ink); }
+  .delta { font-size: 13px; font-weight: 600; margin-top: 8px; }
+  .delta.bad { color: var(--bad); }
+  .delta.good { color: var(--good); }
+  .delta span { color: var(--ink-2); font-weight: 400; }
+  .spark { margin-top: 10px; }
+
+  h2 { font-size: 17px; font-weight: 700; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
+  .card-head .note { font-size: 12px; color: var(--ink-2); }
+
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { font-family: inherit; }
+
+  /* 코호트 표 */
+  .cohort-wrap { overflow-x: auto; }
+  .cohort { width: 100%; border-collapse: separate; border-spacing: 3px; font-size: 13px; min-width: 420px; }
+  .cohort th { font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 6px 4px; text-align: center; }
+  .cohort th:first-child { text-align: left; }
+  .cohort td { text-align: center; padding: 10px 4px; border-radius: 4px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .cohort td.month { text-align: left; background: none; color: var(--ink); font-weight: 600; padding-left: 0; }
+  .cohort td.empty { background: #f3f3f3; }
+  .cohort td.base { background: #e9e9e9; color: var(--ink-2); font-weight: 500; }
+  .scale { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); margin-top: 12px; }
+  .scale i { display: block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(0,184,148,.12), rgba(0,184,148,.95)); }
+
+  /* 도넛 */
+  .donut-box { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .donut-box svg { width: 190px; height: 190px; flex: none; }
+  .legend-list { flex: 1; min-width: 180px; }
+  .legend-list .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; font-size: 14px; }
+  .legend-list .row + .row { border-top: 1px solid #f1f1f1; }
+  .legend-list i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .legend-list .name { flex: 1; }
+  .legend-list b { font-variant-numeric: tabular-nums; }
+  .legend-list .pct { color: var(--ink-2); font-size: 13px; width: 52px; text-align: right; }
+  .ltv-box { margin-top: 12px; background: #effaf6; border-radius: 10px; padding: 12px 14px; font-size: 14px; display: flex; justify-content: space-between; }
+  .ltv-box b { color: var(--teal-ink); font-size: 18px; }
+
+  /* 재구매율 막대 */
+  .hbar { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 10px; padding: 10px 0; }
+  .hbar + .hbar { border-top: 1px solid #f3f3f3; }
+  .hbar .name { font-size: 14px; font-weight: 600; }
+  .hbar .bar { height: 14px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .hbar .bar > div { height: 100%; background: var(--teal); border-radius: 0 4px 4px 0; }
+  .hbar .num { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); align-items: center; }
+  .legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--teal); margin-right: 5px; vertical-align: 3px; }
+  .legend i.dash { border-top: 2px dashed var(--ink-2); }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10;
+    background: #191919; color: #fff; font-size: 13px; line-height: 1.5;
+    padding: 8px 11px; border-radius: 8px; opacity: 0; transition: opacity .1s;
+    white-space: nowrap;
+  }
+  #error {
+    display: none; background: #fff4f4; border: 1px solid #f3c4c4; color: #8a1f1f;
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; font-size: 14px; line-height: 1.6;
+  }
+  #error code { background: #fde3e3; padding: 1px 5px; border-radius: 4px; }
+
+  @media (max-width: 960px) {
+    .kpis { grid-template-columns: 1fr 1fr 1fr; }
+    .hero { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    body { padding: 20px 14px 40px; }
+    .two, .kpis { grid-template-columns: 1fr; }
+    .hero .value { font-size: 40px; }
+    .value { font-size: 26px; }
+    .donut-box { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="../">← 전체 대시보드</a>
+      <h1>고객 대시보드</h1>
+      <p class="sub">신규가 느는 만큼 기존 고객이 남아 있나? 한 명이 평생 얼마를 쓰나? · Supabase에서 실시간으로 불러옵니다</p>
+    </div>
+    <p class="updated" id="updated">불러오는 중…</p>
+  </header>
+
+  <div id="error"></div>
+
+  <!-- 1. 위쪽 카드 4개 -->
+  <section class="grid kpis">
+    <div class="card hero">
+      <p class="label" id="k-total-label">전체 고객 수</p>
+      <p class="value" id="k-total">–</p>
+      <p class="hint" id="k-new">이번 달 신규 –</p>
+    </div>
+    <div class="card">
+      <p class="label">재구매율 (6개월)</p>
+      <p class="value" id="k-repeat">–</p>
+      <p class="hint">첫 구매 후 6개월 안에 다시 산 고객 비율</p>
+    </div>
+    <div class="card">
+      <p class="label">이탈률</p>
+      <p class="value" id="k-churn">–</p>
+      <p class="delta" id="k-churn-d"></p>
+      <svg class="spark" id="spark-churn" aria-label="최근 6개월 이탈률 추이"></svg>
+    </div>
+    <div class="card">
+      <p class="label">LTV (고객 1명이 평생 쓰는 돈)</p>
+      <p class="value" id="k-ltv">–</p>
+      <p class="delta" id="k-ltv-d"></p>
+      <svg class="spark" id="spark-ltv" aria-label="최근 6개월 LTV 추이"></svg>
+    </div>
+  </section>
+
+  <!-- 2·3. 코호트 + 고객 구성 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head">
+        <h2>코호트 잔존율</h2>
+        <span class="note">그 달에 들어온 고객이 몇 달 뒤 몇 % 남았나</span>
+      </div>
+      <div class="cohort-wrap"><table class="cohort" id="cohort"></table></div>
+      <div class="scale"><span>적게 남음</span><i></i><span>많이 남음</span></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>이번 달 고객 구성</h2>
+        <span class="note" id="mix-month"></span>
+      </div>
+      <div class="donut-box">
+        <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="신규 고객과 기존 고객 구성 도넛"></svg>
+        <div class="legend-list" id="mix-legend"></div>
+      </div>
+      <div class="ltv-box"><span>LTV (고객 1명이 평생 쓰는 돈)</span><b id="mix-ltv">–</b></div>
+    </div>
+  </section>
+
+  <!-- 4·5. 재구매율 + 이탈률 추이 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head"><h2>기간별 재구매율</h2><span class="note">첫 구매 후 N개월 안에 다시 산 비율</span></div>
+      <div id="repeat"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>월별 이탈률</h2>
+        <div class="legend"><span><i></i>이탈률</span><span><i class="dash"></i><span id="churn-target-label">목표</span></span></div>
+      </div>
+      <svg id="chart-churn" role="img" aria-label="월별 이탈률 선그래프"></svg>
+    </div>
+  </section>
+</div>
+
+<div id="tip"></div>
+
+<!-- Supabase 불러오기 (빌드·설치 없이 CDN으로) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ▼ 창고 주소와 열쇠 (공개용 publishable 키 — 읽기 전용 보안이 켜져 있음)
+  const SUPABASE_URL = "https://gzzhnqdmssdustxzireu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_SywP0XeO6iNSOIBrk9vKFQ_571OrWmo";
+
+  // ▼ 이탈률 목표 (%) — 바꾸고 싶으면 이 숫자만 고치세요
+  const CHURN_TARGET = 5;
+
+  const $ = (id) => document.getElementById(id);
+
+  let db = null;
+  if (typeof supabase !== "undefined") {
+    const { createClient } = supabase;
+    db = createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+
+  const fmt = (n) => Math.round(n).toLocaleString("ko-KR");
+  const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR");
+
+  const tip = $("tip");
+  function showTip(e, html) {
+    tip.innerHTML = html;
+    tip.style.opacity = 1;
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px";
+    tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+  function bindTip(el, html) {
+    el.addEventListener("mousemove", (e) => showTip(e, html));
+    el.addEventListener("mouseleave", hideTip);
+  }
+
+  function showError(msg) {
+    const box = $("error");
+    box.style.display = "block";
+    box.innerHTML = `<b>숫자를 불러오지 못했어요.</b><br>오류 내용: <code>${msg}</code><br>` +
+      (msg.includes("permission denied")
+        ? "→ Supabase SQL Editor에서 <code>grant select on customer_summary, customer_cohort, customer_repeat to anon;</code> 을 실행한 뒤 새로고침하세요."
+        : msg.includes("does not exist") || msg.includes("Could not find")
+        ? "→ 고객 표가 아직 없어요. 고객 SQL을 Supabase SQL Editor에서 먼저 실행하세요."
+        : "→ 이 빨간 상자 내용을 그대로 복사해서 Claude에게 보여 주세요.");
+    $("updated").textContent = "불러오기 실패";
+  }
+
+  async function load() {
+    if (!db) { showError("Supabase 도구를 불러오지 못했어요 (인터넷 연결을 확인하세요)"); return; }
+    const [s, c, r] = await Promise.all([
+      db.from("customer_summary").select("*").order("sort_order", { ascending: true }),
+      db.from("customer_cohort").select("*").order("sort_order", { ascending: true }).order("months_after", { ascending: true }),
+      db.from("customer_repeat").select("*").order("sort_order", { ascending: true }),
+    ]);
+    const err = s.error || c.error || r.error;
+    if (err) { showError(err.message); return; }
+    if (!s.data.length) { showError("표에 숫자가 비어 있어요"); return; }
+
+    render(s.data, c.data, r.data);
+
+    const now = new Date();
+    $("updated").textContent = `업데이트 ${now.toLocaleDateString("ko-KR")} ${now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+
+  let cache = null;
+  window.addEventListener("resize", () => { if (cache) drawChurn(cache.summary); });
+
+  function render(summary, cohort, repeat) {
+    cache = { summary };
+    drawKpis(summary, repeat);
+    drawCohort(cohort);
+    drawMix(summary[summary.length - 1]);
+    drawRepeat(repeat);
+    drawChurn(summary);
+  }
+
+  // 1. 카드 4개 (+ 이탈률·LTV 작은 추이 그래프)
+  function drawKpis(summary, repeat) {
+    const cur = summary[summary.length - 1];
+    const prev = summary.length > 1 ? summary[summary.length - 2] : null;
+
+    $("k-total-label").textContent = `전체 고객 수 (${cur.month})`;
+    $("k-total").innerHTML = `${fmt(cur.total_customers)}<small>명</small>`;
+    $("k-new").innerHTML = `이번 달 신규 <b>${fmt(cur.new_customers)}명</b>` +
+      (prev ? ` · 전월보다 ${fmt(cur.total_customers - prev.total_customers)}명 늘었어요` : "");
+
+    const six = repeat.find((d) => String(d.period).includes("6")) || repeat[Math.min(2, repeat.length - 1)];
+    $("k-repeat").innerHTML = six ? `${fmt1(six.rate)}<small>%</small>` : "–";
+
+    $("k-churn").innerHTML = `${fmt1(cur.churn_rate)}<small>%</small>`;
+    $("k-ltv").innerHTML = `${fmt(cur.ltv)}<small>원</small>`;
+
+    if (prev) {
+      const dc = cur.churn_rate - prev.churn_rate;            // 이탈률은 오르면 나쁨
+      $("k-churn-d").className = "delta " + (dc > 0 ? "bad" : "good");
+      $("k-churn-d").innerHTML = `${dc > 0 ? "▲" : "▼"} ${fmt1(Math.abs(dc))}%p <span>전월 대비 (${dc > 0 ? "나빠짐" : "좋아짐"})</span>`;
+      const dl = prev.ltv ? ((cur.ltv - prev.ltv) / prev.ltv) * 100 : 0; // LTV는 오르면 좋음
+      $("k-ltv-d").className = "delta " + (dl >= 0 ? "good" : "bad");
+      $("k-ltv-d").innerHTML = `${dl >= 0 ? "▲" : "▼"} ${fmt1(Math.abs(dl))}% <span>전월 대비 (${dl >= 0 ? "좋아짐" : "나빠짐"})</span>`;
+    }
+    spark($("spark-churn"), summary.map((d) => d.churn_rate), summary.map((d) => d.month), (v) => `${fmt1(v)}%`);
+    spark($("spark-ltv"), summary.map((d) => d.ltv), summary.map((d) => d.month), (v) => `${fmt(v)}원`);
+  }
+
+  function spark(svg, vals, labels, f) {
+    const W = 200, H = 40, P = 5;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    svg.setAttribute("preserveAspectRatio", "none");
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const x = (i) => P + (i / (vals.length - 1 || 1)) * (W - P * 2);
+    const y = (v) => H - P - ((v - lo) / span) * (H - P * 2);
+    let s = `<path d="${vals.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="var(--teal)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+    vals.forEach((v, i) => {
+      s += `<rect class="hit" data-i="${i}" x="${x(i) - (W / vals.length) / 2}" y="0" width="${W / vals.length}" height="${H}" fill="transparent"/>`;
+    });
+    svg.innerHTML = s;
+    svg.querySelectorAll(".hit").forEach((el) => bindTip(el, `<b>${labels[+el.dataset.i]}</b><br>${f(vals[+el.dataset.i])}`));
+  }
+
+  // 2. 코호트 잔존율 표 (진할수록 많이 남음)
+  function drawCohort(rows) {
+    const months = [];
+    const byMonth = {};
+    rows.forEach((d) => {
+      if (!byMonth[d.cohort_month]) { byMonth[d.cohort_month] = {}; months.push(d.cohort_month); }
+      byMonth[d.cohort_month][d.months_after] = d.retention;
+    });
+    const maxAfter = Math.max(5, ...rows.map((d) => d.months_after));
+    const others = rows.filter((d) => d.months_after > 0).map((d) => d.retention);
+    const top = Math.max(...others, 1);
+
+    let h = `<tr><th>유입 월</th>${Array.from({ length: maxAfter + 1 }, (_, k) => `<th>M+${k}</th>`).join("")}</tr>`;
+    months.forEach((m) => {
+      h += `<tr><td class="month">${m}</td>`;
+      for (let k = 0; k <= maxAfter; k++) {
+        const v = byMonth[m][k];
+        if (v === undefined) { h += `<td class="empty"></td>`; continue; }
+        if (k === 0) { h += `<td class="base" data-m="${m}" data-k="${k}">${fmt(v)}%</td>`; continue; }
+        const a = 0.12 + 0.83 * (v / top);
+        h += `<td data-m="${m}" data-k="${k}" style="background:rgba(0,184,148,${a.toFixed(2)});color:${a > 0.55 ? "#fff" : "var(--ink)"}">${fmt(v)}%</td>`;
+      }
+      h += `</tr>`;
+    });
+    $("cohort").innerHTML = h;
+    $("cohort").querySelectorAll("td[data-m]").forEach((el) => {
+      const m = el.dataset.m, k = +el.dataset.k, v = byMonth[m][k];
+      bindTip(el, k === 0 ? `<b>${m} 유입 고객</b><br>들어온 달 = 100% (기준)` : `<b>${m} 유입 고객</b><br>${k}개월 뒤 ${fmt1(v)}%가 남아 있어요`);
+    });
+  }
+
+  // 3. 이번 달 고객 구성 도넛 (신규 / 기존)
+  function drawMix(cur) {
+    const total = cur.total_customers;
+    const parts = [
+      { name: "기존 고객", v: Math.max(total - cur.new_customers, 0), c: "var(--teal)" },
+      { name: "이번 달 신규", v: cur.new_customers, c: "var(--teal-soft)" },
+    ];
+    const R = 80, r = 54, C = 100;
+    let a0 = -Math.PI / 2, s = "";
+    const gap = 0.02; // 조각 사이 틈
+    parts.forEach((p, i) => {
+      const frac = total ? p.v / total : 0;
+      const a1 = a0 + frac * Math.PI * 2;
+      const s0 = a0 + gap / 2, s1 = a1 - gap / 2;
+      const large = s1 - s0 > Math.PI ? 1 : 0;
+      const pt = (rad, ang) => `${C + rad * Math.cos(ang)},${C + rad * Math.sin(ang)}`;
+      if (frac > 0) s += `<path class="hit" data-i="${i}" d="M${pt(R, s0)} A${R},${R} 0 ${large} 1 ${pt(R, s1)} L${pt(r, s1)} A${r},${r} 0 ${large} 0 ${pt(r, s0)} Z" fill="${p.c}"/>`;
+      a0 = a1;
+    });
+    s += `<text x="100" y="96" text-anchor="middle" font-size="13" fill="var(--ink-2)">전체 고객</text>`;
+    s += `<text x="100" y="120" text-anchor="middle" font-size="24" font-weight="700" fill="var(--ink)">${fmt(total)}</text>`;
+    $("donut").innerHTML = s;
+    $("donut").querySelectorAll(".hit").forEach((el) => {
+      const p = parts[+el.dataset.i];
+      bindTip(el, `<b>${p.name}</b><br>${fmt(p.v)}명 (${fmt1(total ? (p.v / total) * 100 : 0)}%)`);
+    });
+    $("mix-month").textContent = `${cur.month} 기준`;
+    $("mix-legend").innerHTML = parts.map((p) =>
+      `<div class="row"><i style="background:${p.c}"></i><span class="name">${p.name}</span><b>${fmt(p.v)}명</b><span class="pct">${fmt1(total ? (p.v / total) * 100 : 0)}%</span></div>`).join("");
+    $("mix-ltv").textContent = `${fmt(cur.ltv)}원`;
+  }
+
+  // 4. 기간별 재구매율 가로 막대
+  function drawRepeat(rows) {
+    const max = Math.max(...rows.map((d) => d.rate), 1);
+    $("repeat").innerHTML = rows.map((d, i) =>
+      `<div class="hbar" data-i="${i}"><span class="name">${d.period}</span>` +
+      `<div class="bar"><div style="width:${(d.rate / max) * 100}%"></div></div>` +
+      `<span class="num">${fmt1(d.rate)}%</span></div>`).join("");
+    $("repeat").querySelectorAll(".hbar").forEach((el) => {
+      const d = rows[+el.dataset.i];
+      bindTip(el, `<b>${d.period} 안에 재구매</b><br>고객 100명 중 약 ${fmt(d.rate)}명`);
+    });
+  }
+
+  // 5. 월별 이탈률 선그래프 + 목표 점선
+  function drawChurn(rows) {
+    const svg = $("chart-churn");
+    const W = Math.max(280, svg.parentElement.clientWidth - 44), H = 230, L = 40, R = 14, T = 20, B = 30;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    const pw = W - L - R, ph = H - T - B;
+    const top = Math.max(...rows.map((d) => d.churn_rate), CHURN_TARGET);
+    const max = Math.ceil(top * 1.25);
+    const step = max <= 6 ? 1 : max <= 12 ? 2 : 5;
+    const y = (v) => T + ph - (v / max) * ph;
+    const band = pw / rows.length;
+    const cx = (i) => L + band * i + band / 2;
+    let s = "";
+    for (let v = 0; v <= max; v += step) {
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--axis)" : "var(--grid)"}"/>`;
+      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${v}%</text>`;
+    }
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(CHURN_TARGET)}" y2="${y(CHURN_TARGET)}" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="5 4"/>`;
+    $("churn-target-label").textContent = `목표 ${CHURN_TARGET}% 이하`;
+    s += `<path d="${rows.map((d, i) => `${i ? "L" : "M"}${cx(i)},${y(d.churn_rate)}`).join(" ")}" fill="none" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round"/>`;
+    rows.forEach((d, i) => {
+      const isCur = i === rows.length - 1;
+      s += `<circle cx="${cx(i)}" cy="${y(d.churn_rate)}" r="${isCur ? 5 : 4}" fill="${isCur ? "var(--teal)" : "#fff"}" stroke="var(--teal)" stroke-width="2"/>`;
+      if (isCur) s += `<text x="${cx(i)}" y="${y(d.churn_rate) - 11}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${fmt1(d.churn_rate)}%</text>`;
+      s += `<text x="${cx(i)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${isCur ? "var(--ink)" : "var(--ink-2)"}" font-weight="${isCur ? 700 : 400}">${d.month}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${L + band * i}" y="0" width="${band}" height="${H}" fill="transparent"/>`;
+    });
+    svg.innerHTML = s;
+    svg.querySelectorAll(".hit").forEach((el) => {
+      const d = rows[+el.dataset.i];
+      const over = d.churn_rate > CHURN_TARGET;
+      bindTip(el, `<b>${d.month}</b><br>이탈률 ${fmt1(d.churn_rate)}%<br>${over ? "⚠ 목표보다 높음" : "✓ 목표 이내"}`);
+    });
+  }
+
+  load().catch((e) => showError(e.message || String(e)));
+</script>
+</body>
+</html>
