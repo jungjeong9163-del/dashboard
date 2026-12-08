@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영업 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --blue: #257de0;
+    --blue-soft: #84b9f3;
+    --blue-bg: #eaf3fd;
+    --track: #eeeeee;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    padding: 32px 24px 48px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  h1 { font-size: 26px; font-weight: 700; }
+  .back { display: inline-block; font-size: 13px; color: var(--ink-2); text-decoration: none; margin-bottom: 6px; }
+  .back:hover { color: var(--blue); }
+  .sub { color: var(--ink-2); font-size: 14px; margin-top: 4px; }
+  .updated { color: var(--ink-2); font-size: 13px; }
+
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: 1.4fr 1fr 1fr 1fr; margin-bottom: 16px; }
+  .two { grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid #ececec;
+    border-radius: 14px;
+    padding: 20px 22px;
+    min-width: 0;
+  }
+  .label { font-size: 14px; color: var(--ink-2); font-weight: 500; }
+  .value { font-size: 30px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .value small { font-size: 16px; font-weight: 600; margin-left: 2px; }
+  .hero .value { font-size: 48px; }
+  .hint { font-size: 13px; color: var(--ink-2); margin-top: 8px; }
+  .meter { height: 8px; border-radius: 4px; background: var(--track); margin-top: 14px; overflow: hidden; }
+  .meter > div { height: 100%; border-radius: 4px; background: var(--blue); width: 0; transition: width .6s; }
+
+  h2 { font-size: 17px; font-weight: 700; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); align-items: center; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .legend i.dash { width: 16px; height: 0; border-top: 2px dashed var(--ink-2); border-radius: 0; vertical-align: 3px; }
+
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { font-family: inherit; }
+
+  /* 깔때기 */
+  .funnel-row { display: grid; grid-template-columns: 48px 1fr 70px; align-items: center; gap: 10px; }
+  .funnel-row .name { font-size: 14px; font-weight: 600; }
+  .funnel-row .bar { height: 24px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .funnel-row .bar > div { height: 100%; background: var(--blue); border-radius: 0 4px 4px 0; }
+  .funnel-row .num { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .step { margin: 4px 0 4px 58px; font-size: 12px; color: var(--ink-2); }
+  .step b { color: var(--blue); font-weight: 700; }
+  .total { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--grid); display: flex; justify-content: space-between; font-size: 14px; }
+  .total b { font-size: 20px; color: var(--blue); }
+
+  /* 순위 */
+  .rank-row { display: grid; grid-template-columns: 22px 110px 1fr 80px; align-items: center; gap: 10px; padding: 9px 0; }
+  .rank-row + .rank-row { border-top: 1px solid #f3f3f3; }
+  .rank-row .no { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+  .rank-row .no.first { color: var(--blue); }
+  .rank-row .name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-row .bar { height: 10px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .rank-row .bar > div { height: 100%; border-radius: 4px; background: var(--blue-soft); }
+  .rank-row:first-child .bar > div { background: var(--blue); }
+  .rank-row .num { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .hit { cursor: default; }
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10;
+    background: #191919; color: #fff; font-size: 13px; line-height: 1.5;
+    padding: 8px 11px; border-radius: 8px; opacity: 0; transition: opacity .1s;
+    white-space: nowrap;
+  }
+  #error {
+    display: none; background: #fff4f4; border: 1px solid #f3c4c4; color: #8a1f1f;
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; font-size: 14px; line-height: 1.6;
+  }
+  #error code { background: #fde3e3; padding: 1px 5px; border-radius: 4px; }
+
+  @media (max-width: 960px) {
+    .kpis { grid-template-columns: 1fr 1fr 1fr; }
+    .hero { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    body { padding: 20px 14px 40px; }
+    .two { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: 1fr; }
+    .hero .value { font-size: 40px; }
+    .value { font-size: 26px; }
+    .rank-row { grid-template-columns: 22px 90px 1fr 70px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="../">← 전체 대시보드</a>
+      <h1>영업 대시보드</h1>
+      <p class="sub">단위: 만원 · Supabase에서 실시간으로 불러옵니다</p>
+    </div>
+    <p class="updated" id="updated">불러오는 중…</p>
+  </header>
+
+  <div id="error"></div>
+
+  <!-- 1. 위쪽 카드 4개 -->
+  <section class="grid kpis">
+    <div class="card hero">
+      <p class="label" id="k-month-label">이번 달 매출</p>
+      <p class="value" id="k-revenue">–</p>
+      <div class="meter"><div id="k-meter"></div></div>
+      <p class="hint" id="k-rate">목표 대비 –</p>
+    </div>
+    <div class="card">
+      <p class="label">이번 달 목표</p>
+      <p class="value" id="k-target">–</p>
+      <p class="hint" id="k-remain">남은 금액 –</p>
+    </div>
+    <div class="card">
+      <p class="label">객단가</p>
+      <p class="value" id="k-aov">–</p>
+      <p class="hint">이번 달 매출 ÷ 계약 건수</p>
+    </div>
+    <div class="card">
+      <p class="label">계약 건수</p>
+      <p class="value" id="k-deals">–</p>
+      <p class="hint">영업 단계의 마지막 단계 값</p>
+    </div>
+  </section>
+
+  <!-- 2·3. 월별 매출 + 깔때기 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head">
+        <h2>월별 매출</h2>
+        <div class="legend"><span><i style="background:var(--blue)"></i>이번 달</span><span><i style="background:var(--blue-soft)"></i>지난달들</span><span><i class="dash"></i>목표</span></div>
+      </div>
+      <svg id="chart-monthly" viewBox="0 0 560 270" role="img" aria-label="월별 매출 막대그래프"></svg>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>영업 단계 깔때기</h2></div>
+      <div id="funnel"></div>
+    </div>
+  </section>
+
+  <!-- 4·5. 순위 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head"><h2>담당자별 순위</h2></div>
+      <div id="rank-person"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>상품별 순위</h2></div>
+      <div id="rank-product"></div>
+    </div>
+  </section>
+</div>
+
+<div id="tip"></div>
+
+<!-- Supabase 불러오기 (빌드·설치 없이 CDN으로) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ▼ 창고 주소와 열쇠 (공개용 publishable 키 — 읽기 전용 보안이 켜져 있음)
+  const SUPABASE_URL = "https://gzzhnqdmssdustxzireu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_SywP0XeO6iNSOIBrk9vKFQ_571OrWmo";
+
+  const $ = (id) => document.getElementById(id);
+
+  // Supabase 도구가 인터넷에서 안 불러와졌을 때를 대비
+  let db = null;
+  if (typeof supabase !== "undefined") {
+    const { createClient } = supabase;
+    db = createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+  const fmt = (n) => Math.round(n).toLocaleString("ko-KR");
+  const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR");
+  const won = (n) => `${fmt(n)}<small>만원</small>`;
+
+  // 마우스를 올리면 뜨는 설명 상자
+  const tip = $("tip");
+  function showTip(e, html) {
+    tip.innerHTML = html;
+    tip.style.opacity = 1;
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px";
+    tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+  function bindTip(el, html) {
+    el.addEventListener("mousemove", (e) => showTip(e, html));
+    el.addEventListener("mouseleave", hideTip);
+  }
+
+  function showError(msg) {
+    const box = $("error");
+    box.style.display = "block";
+    box.innerHTML = `<b>숫자를 불러오지 못했어요.</b><br>오류 내용: <code>${msg}</code><br>` +
+      (msg.includes("permission denied")
+        ? "→ Supabase SQL Editor에서 <code>grant select on sales_monthly, sales_pipeline, sales_rank to anon;</code> 을 실행한 뒤 새로고침하세요."
+        : "→ 이 빨간 상자 내용을 그대로 복사해서 Claude에게 보여 주세요.");
+    $("updated").textContent = "불러오기 실패";
+  }
+
+  async function load() {
+    if (!db) { showError("Supabase 도구를 불러오지 못했어요 (인터넷 연결을 확인하세요)"); return; }
+    const [m, p, r] = await Promise.all([
+      db.from("sales_monthly").select("*").order("sort_order", { ascending: true }),
+      db.from("sales_pipeline").select("*").order("sort_order", { ascending: true }),
+      db.from("sales_rank").select("*").order("amount", { ascending: false }),
+    ]);
+    const err = m.error || p.error || r.error;
+    if (err) { showError(err.message); return; }
+    if (!m.data.length || !p.data.length) { showError("표에 숫자가 비어 있어요"); return; }
+
+    drawKpis(m.data, p.data);
+    drawMonthly(m.data);
+    drawFunnel(p.data);
+    drawRank($("rank-person"), r.data.filter((d) => d.kind === "person"));
+    drawRank($("rank-product"), r.data.filter((d) => d.kind === "product"));
+
+    const now = new Date();
+    $("updated").textContent = `업데이트 ${now.toLocaleDateString("ko-KR")} ${now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+
+  // 1. 카드 4개
+  function drawKpis(months, stages) {
+    const cur = months[months.length - 1];
+    const deals = stages[stages.length - 1].count;
+    const rate = cur.target ? (cur.revenue / cur.target) * 100 : 0;
+    const remain = cur.target - cur.revenue;
+
+    $("k-month-label").textContent = `이번 달 매출 (${cur.month})`;
+    $("k-revenue").innerHTML = won(cur.revenue);
+    $("k-meter").style.width = Math.min(rate, 100) + "%";
+    $("k-rate").innerHTML = `목표 대비 <b style="color:var(--blue)">${fmt1(rate)}%</b> 달성`;
+    $("k-target").innerHTML = won(cur.target);
+    $("k-remain").textContent = remain > 0 ? `남은 금액 ${fmt(remain)}만원` : `목표 초과 ${fmt(-remain)}만원 🎉`;
+    $("k-aov").innerHTML = deals ? `${fmt1(cur.revenue / deals)}<small>만원</small>` : "–";
+    $("k-deals").innerHTML = `${fmt(deals)}<small>건</small>`;
+  }
+
+  // 2. 월별 매출 막대그래프 (목표 점선, 이번 달만 진하게)
+  let monthlyRows = null;
+  window.addEventListener("resize", () => { if (monthlyRows) drawMonthly(monthlyRows); });
+
+  function drawMonthly(rows) {
+    monthlyRows = rows;
+    const svg = $("chart-monthly");
+    // 화면 폭에 맞춰 실제 크기로 그려야 글자가 작아지지 않음
+    const W = Math.max(280, svg.parentElement.clientWidth - 44), H = 270, L = 48, R = 12, T = 24, B = 30;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    const pw = W - L - R, ph = H - T - B;
+    const top = Math.max(...rows.map((d) => Math.max(d.revenue, d.target)));
+    const step = niceStep(top / 4);
+    const max = Math.ceil((top * 1.08) / step) * step;
+    const y = (v) => T + ph - (v / max) * ph;
+    const band = pw / rows.length;
+    const bw = Math.min(24 * 1.6, band * 0.55);
+    let s = "";
+
+    // 가로 눈금선
+    for (let v = 0; v <= max; v += step) {
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--axis)" : "var(--grid)"}" stroke-width="1"/>`;
+      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${fmt(v)}</text>`;
+    }
+    // 막대
+    rows.forEach((d, i) => {
+      const isCur = i === rows.length - 1;
+      const x = L + band * i + (band - bw) / 2;
+      const y0 = y(0), y1 = y(d.revenue), r = Math.min(4, (y0 - y1) / 2);
+      const path = `M${x},${y0} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + bw - r} Q${x + bw},${y1} ${x + bw},${y1 + r} V${y0} Z`;
+      s += `<path d="${path}" fill="${isCur ? "var(--blue)" : "var(--blue-soft)"}"/>`;
+      if (isCur) {
+        // 숫자가 목표 점선과 겹치면 점선 위로 올림
+        const ty = y(d.target);
+        const ly = Math.abs((y1 - 12) - ty) < 12 ? Math.min(y1, ty) - 8 : y1 - 8;
+        s += `<text x="${x + bw / 2}" y="${ly}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${fmt(d.revenue)}</text>`;
+      }
+      s += `<text x="${x + bw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" fill="${isCur ? "var(--ink)" : "var(--ink-2)"}" font-weight="${isCur ? 700 : 400}">${d.month}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" fill="transparent"/>`;
+    });
+    // 목표 점선 (월마다 목표가 다를 수 있어서 계단 모양으로 이어 그림)
+    let tp = "";
+    rows.forEach((d, i) => {
+      const x0 = L + band * i, x1 = x0 + band;
+      tp += `${i === 0 ? "M" : "L"}${x0},${y(d.target)} L${x1},${y(d.target)} `;
+    });
+    s += `<path d="${tp}" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-dasharray="5 4"/>`;
+    const last = rows[rows.length - 1];
+    s += `<text x="${L + 6}" y="${y(rows[0].target) - 7}" font-size="11" fill="var(--ink-2)">목표 ${fmt(rows[0].target)}</text>`;
+
+    svg.innerHTML = s;
+    svg.querySelectorAll(".hit").forEach((el) => {
+      const d = rows[+el.dataset.i];
+      const rate = d.target ? (d.revenue / d.target) * 100 : 0;
+      bindTip(el, `<b>${d.month}</b><br>매출 ${fmt(d.revenue)}만원<br>목표 ${fmt(d.target)}만원<br>달성률 ${fmt1(rate)}%`);
+    });
+  }
+
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+  }
+
+  // 3. 영업 단계 깔때기 (단계 사이 전환율 + 최종 전환율)
+  function drawFunnel(stages) {
+    const first = stages[0].count;
+    let h = "";
+    stages.forEach((d, i) => {
+      if (i > 0) {
+        const conv = stages[i - 1].count ? (d.count / stages[i - 1].count) * 100 : 0;
+        h += `<p class="step">↓ 전환율 <b>${fmt1(conv)}%</b></p>`;
+      }
+      const w = first ? (d.count / first) * 100 : 0;
+      h += `<div class="funnel-row hit" data-i="${i}"><span class="name">${d.stage}</span>` +
+           `<div class="bar"><div style="width:${w}%;opacity:${1 - i * 0.12}"></div></div>` +
+           `<span class="num">${fmt(d.count)}건</span></div>`;
+    });
+    const last = stages[stages.length - 1];
+    const total = first ? (last.count / first) * 100 : 0;
+    h += `<div class="total"><span>최종 전환율 (${last.stage} ÷ ${stages[0].stage})</span><b>${fmt1(total)}%</b></div>`;
+    $("funnel").innerHTML = h;
+    $("funnel").querySelectorAll(".funnel-row").forEach((el) => {
+      const i = +el.dataset.i, d = stages[i];
+      bindTip(el, `<b>${d.stage}</b><br>${fmt(d.count)}건<br>첫 단계 대비 ${fmt1(first ? (d.count / first) * 100 : 0)}%`);
+    });
+  }
+
+  // 4·5. 순위 (막대 + 금액)
+  function drawRank(box, rows) {
+    rows.sort((a, b) => b.amount - a.amount);
+    const max = rows.length ? rows[0].amount : 1;
+    const sum = rows.reduce((a, d) => a + d.amount, 0);
+    box.innerHTML = rows.map((d, i) =>
+      `<div class="rank-row hit" data-i="${i}"><span class="no ${i === 0 ? "first" : ""}">${i + 1}</span>` +
+      `<span class="name" title="${d.name}">${d.name}</span>` +
+      `<div class="bar"><div style="width:${(d.amount / max) * 100}%"></div></div>` +
+      `<span class="num">${fmt(d.amount)}만원</span></div>`).join("");
+    box.querySelectorAll(".rank-row").forEach((el) => {
+      const d = rows[+el.dataset.i];
+      bindTip(el, `<b>${d.name}</b><br>${fmt(d.amount)}만원<br>전체의 ${fmt1(sum ? (d.amount / sum) * 100 : 0)}%`);
+    });
+  }
+
+  load().catch((e) => showError(e.message || String(e)));
+</script>
+</body>
+</html>
