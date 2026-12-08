@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>손익 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --green: #12a150;
+    --green-soft: #9ad9b0;
+    --green-ink: #0b7a3b;
+    --cost: #b9b9b9;
+    --track: #eeeeee;
+    --bad: #d64545;
+    --bad-ink: #b3261e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    padding: 32px 24px 48px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .back { display: inline-block; font-size: 13px; color: var(--ink-2); text-decoration: none; margin-bottom: 6px; }
+  .back:hover { color: var(--green-ink); }
+  h1 { font-size: 26px; font-weight: 700; }
+  .sub { color: var(--ink-2); font-size: 14px; margin-top: 4px; }
+  .updated { color: var(--ink-2); font-size: 13px; }
+
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: 1.4fr 1fr 1fr 1fr; margin-bottom: 16px; }
+  .two { grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid #ececec;
+    border-radius: 14px;
+    padding: 20px 22px;
+    min-width: 0;
+  }
+  .label { font-size: 14px; color: var(--ink-2); font-weight: 500; }
+  .value { font-size: 30px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .value small { font-size: 16px; font-weight: 600; margin-left: 2px; }
+  .value.neg { color: var(--bad-ink); }
+  .hero .value { font-size: 48px; }
+  .hint { font-size: 13px; color: var(--ink-2); margin-top: 8px; }
+  .hint b { color: var(--green-ink); }
+  .hint b.bad { color: var(--bad-ink); }
+  .meter { height: 8px; border-radius: 4px; background: var(--track); margin-top: 14px; overflow: hidden; }
+  .meter > div { height: 100%; border-radius: 4px; background: var(--green); width: 0; transition: width .6s; }
+
+  h2 { font-size: 17px; font-weight: 700; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
+  .card-head .note { font-size: 12px; color: var(--ink-2); }
+
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { font-family: inherit; }
+
+  /* 게이지 */
+  .gauge-box { max-width: 360px; margin: 0 auto; }
+  .gauge-info { text-align: center; margin-top: 4px; font-size: 14px; line-height: 1.7; }
+  .gauge-info b { font-variant-numeric: tabular-nums; }
+  .gauge-msg { margin-top: 14px; background: #effaf3; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.6; text-align: center; }
+  .gauge-msg.bad { background: #fdf0f0; }
+
+  /* 비용 표 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { font-size: 12px; font-weight: 600; color: var(--ink-2); text-align: right; padding: 8px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+  td { text-align: right; padding: 11px 8px; border-bottom: 1px solid #f1f1f1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td:first-child { font-weight: 600; }
+  th:nth-child(2), td:nth-child(2) { text-align: center; }
+  tfoot td { font-weight: 700; border-top: 1px solid var(--axis); border-bottom: none; background: #fafafa; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+  .tag.fixed { background: #eeeeee; color: #444; }
+  .tag.var { background: #e3f5ea; color: var(--green-ink); }
+  .share { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .share .bar { width: 70px; height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .share .bar > div { height: 100%; background: var(--cost); border-radius: 4px; }
+  .share span { min-width: 42px; }
+
+  /* 공헌이익률 막대 */
+  .mrow { display: grid; grid-template-columns: 76px 1fr 52px; align-items: center; gap: 10px; padding: 10px 0; }
+  .mrow + .mrow { border-top: 1px solid #f3f3f3; }
+  .mrow .name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .track { position: relative; height: 14px; }
+  .mrow .zero { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--axis); }
+  .mrow .fill { position: absolute; top: 0; height: 14px; }
+  .mrow .num { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mrow .num.neg { color: var(--bad-ink); }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10;
+    background: #191919; color: #fff; font-size: 13px; line-height: 1.5;
+    padding: 8px 11px; border-radius: 8px; opacity: 0; transition: opacity .1s;
+    white-space: nowrap;
+  }
+  #error {
+    display: none; background: #fff4f4; border: 1px solid #f3c4c4; color: #8a1f1f;
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; font-size: 14px; line-height: 1.6;
+  }
+  #error code { background: #fde3e3; padding: 1px 5px; border-radius: 4px; }
+
+  @media (max-width: 960px) {
+    .kpis { grid-template-columns: 1fr 1fr 1fr; }
+    .hero { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    body { padding: 20px 14px 40px; }
+    .two, .kpis { grid-template-columns: 1fr; }
+    .hero .value { font-size: 40px; }
+    .value { font-size: 26px; }
+    .share .bar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="../">← 전체 대시보드</a>
+      <h1>손익 대시보드</h1>
+      <p class="sub">이번 달 남았나 밑졌나? 줄인다면 어디부터 줄이나? · 단위: 만원 · Supabase에서 실시간으로 불러옵니다</p>
+    </div>
+    <p class="updated" id="updated">불러오는 중…</p>
+  </header>
+
+  <div id="error"></div>
+
+  <!-- 1. 위쪽 카드 4개 -->
+  <section class="grid kpis">
+    <div class="card hero">
+      <p class="label" id="k-op-label">영업이익</p>
+      <p class="value" id="k-op">–</p>
+      <div class="meter"><div id="k-meter"></div></div>
+      <p class="hint" id="k-op-rate">목표 대비 –</p>
+    </div>
+    <div class="card">
+      <p class="label">영업이익률</p>
+      <p class="value" id="k-margin">–</p>
+      <p class="hint" id="k-margin-gap">목표 –</p>
+    </div>
+    <div class="card">
+      <p class="label">손익분기 달성률</p>
+      <p class="value" id="k-bep">–</p>
+      <p class="hint">매출 ÷ 총비용 (100% 넘으면 흑자)</p>
+    </div>
+    <div class="card">
+      <p class="label">총비용</p>
+      <p class="value" id="k-cost">–</p>
+      <p class="hint" id="k-cost-d">전월 대비 –</p>
+    </div>
+  </section>
+
+  <!-- 2·3. 폭포 그래프 + 게이지 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head">
+        <h2>손익 구조</h2>
+        <span class="note" id="wf-note">매출에서 비용이 차례로 빠지고 남는 돈</span>
+      </div>
+      <svg id="waterfall" role="img" aria-label="매출에서 비용을 빼 영업이익이 남는 폭포 그래프"></svg>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>손익분기 달성률</h2><span class="note">0 ~ 150%</span></div>
+      <div class="gauge-box">
+        <svg id="gauge" viewBox="0 0 300 175" role="img" aria-label="손익분기 달성률 반원 게이지"></svg>
+        <div class="gauge-info" id="gauge-info"></div>
+      </div>
+      <div class="gauge-msg" id="gauge-msg"></div>
+    </div>
+  </section>
+
+  <!-- 4·5. 비용 순위 + 공헌이익률 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head"><h2>비용 순위</h2><span class="note">큰 비용부터 · 줄인다면 어디부터?</span></div>
+      <table>
+        <thead><tr><th>항목</th><th>구분</th><th>금액</th><th>비중</th></tr></thead>
+        <tbody id="cost-body"></tbody>
+        <tfoot id="cost-foot"></tfoot>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>상품별 공헌이익률</h2><span class="note">팔수록 남는 상품 vs 팔수록 손해인 상품</span></div>
+      <div id="margin"></div>
+    </div>
+  </section>
+</div>
+
+<div id="tip"></div>
+
+<!-- Supabase 불러오기 (빌드·설치 없이 CDN으로) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ▼ 창고 주소와 열쇠 (공개용 publishable 키 — 읽기 전용 보안이 켜져 있음)
+  const SUPABASE_URL = "https://gzzhnqdmssdustxzireu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_SywP0XeO6iNSOIBrk9vKFQ_571OrWmo";
+
+  // ▼ 목표 — 바꾸고 싶으면 이 숫자만 고치세요
+  const OP_TARGET = 1100;     // 영업이익 목표 (만원)
+  const MARGIN_TARGET = 12;   // 영업이익률 목표 (%)
+
+  const $ = (id) => document.getElementById(id);
+
+  let db = null;
+  if (typeof supabase !== "undefined") {
+    const { createClient } = supabase;
+    db = createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+
+  const fmt = (n) => Math.round(n).toLocaleString("ko-KR");
+  const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR");
+
+  const tip = $("tip");
+  function showTip(e, html) {
+    tip.innerHTML = html;
+    tip.style.opacity = 1;
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px";
+    tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+  function bindTip(el, html) {
+    el.addEventListener("mousemove", (e) => showTip(e, html));
+    el.addEventListener("mouseleave", hideTip);
+  }
+
+  function showError(msg) {
+    const box = $("error");
+    box.style.display = "block";
+    box.innerHTML = `<b>숫자를 불러오지 못했어요.</b><br>오류 내용: <code>${msg}</code><br>` +
+      (msg.includes("permission denied")
+        ? "→ Supabase SQL Editor에서 <code>grant select on pl_summary, pl_cost, pl_margin to anon;</code> 을 실행한 뒤 새로고침하세요."
+        : msg.includes("does not exist") || msg.includes("Could not find")
+        ? "→ 손익 표가 아직 없어요. 손익 SQL을 Supabase SQL Editor에서 먼저 실행하세요."
+        : "→ 이 빨간 상자 내용을 그대로 복사해서 Claude에게 보여 주세요.");
+    $("updated").textContent = "불러오기 실패";
+  }
+
+  // 한 달 손익 계산
+  function calc(d) {
+    const cost = d.cogs + d.sga + d.other_cost;           // 총비용
+    const op = d.revenue - cost;                          // 영업이익
+    return {
+      cost, op,
+      margin: d.revenue ? (op / d.revenue) * 100 : 0,     // 영업이익률
+      bep: cost ? (d.revenue / cost) * 100 : 0,           // 손익분기 달성률
+    };
+  }
+
+  async function load() {
+    if (!db) { showError("Supabase 도구를 불러오지 못했어요 (인터넷 연결을 확인하세요)"); return; }
+    const [s, c, m] = await Promise.all([
+      db.from("pl_summary").select("*").order("sort_order", { ascending: true }),
+      db.from("pl_cost").select("*"),
+      db.from("pl_margin").select("*"),
+    ]);
+    const err = s.error || c.error || m.error;
+    if (err) { showError(err.message); return; }
+    if (!s.data.length) { showError("표에 숫자가 비어 있어요"); return; }
+
+    render(s.data, c.data, m.data);
+
+    const now = new Date();
+    $("updated").textContent = `업데이트 ${now.toLocaleDateString("ko-KR")} ${now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+
+  let cache = null;
+  window.addEventListener("resize", () => { if (cache) drawWaterfall(cache); });
+
+  function render(summary, costs, margins) {
+    const cur = summary[summary.length - 1];
+    const prev = summary.length > 1 ? summary[summary.length - 2] : null;
+    cache = cur;
+    drawKpis(cur, prev);
+    drawWaterfall(cur);
+    drawGauge(cur);
+    drawCosts(costs);
+    drawMargins(margins);
+  }
+
+  // 1. 카드 4개
+  function drawKpis(cur, prev) {
+    const k = calc(cur);
+    const rate = OP_TARGET ? (k.op / OP_TARGET) * 100 : 0;
+    $("k-op-label").textContent = `영업이익 (${cur.month})`;
+    $("k-op").innerHTML = `${fmt(k.op)}<small>만원</small>`;
+    $("k-op").classList.toggle("neg", k.op < 0);
+    $("k-meter").style.width = Math.max(0, Math.min(rate, 100)) + "%";
+    $("k-op-rate").innerHTML = `목표 ${fmt(OP_TARGET)}만원 대비 <b>${fmt1(rate)}%</b> 달성`;
+
+    $("k-margin").innerHTML = `${fmt1(k.margin)}<small>%</small>`;
+    const gap = MARGIN_TARGET - k.margin;
+    $("k-margin-gap").innerHTML = gap > 0
+      ? `목표 ${MARGIN_TARGET}%까지 <b class="bad">${fmt1(gap)}%p 부족</b>`
+      : `목표 ${MARGIN_TARGET}%보다 <b>${fmt1(-gap)}%p 높음</b>`;
+
+    $("k-bep").innerHTML = `${fmt1(k.bep)}<small>%</small>`;
+    $("k-cost").innerHTML = `${fmt(k.cost)}<small>만원</small>`;
+    if (prev) {
+      const pc = calc(prev).cost, d = k.cost - pc;
+      $("k-cost-d").innerHTML = `전월 대비 <b class="${d > 0 ? "bad" : ""}">${d >= 0 ? "▲" : "▼"} ${fmt(Math.abs(d))}만원</b> (${d >= 0 ? "+" : "−"}${fmt1(Math.abs(pc ? (d / pc) * 100 : 0))}%)`;
+    }
+  }
+
+  // 2. 폭포 그래프: 매출 → 원가 → 판관비 → 기타비용 → 영업이익
+  function drawWaterfall(cur) {
+    const svg = $("waterfall");
+    const W = Math.max(300, svg.parentElement.clientWidth - 44), H = 270, L = 48, R = 12, T = 26, B = 34;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    const pw = W - L - R, ph = H - T - B;
+    const k = calc(cur);
+    const steps = [
+      { name: "매출", from: 0, to: cur.revenue, kind: "total", v: cur.revenue },
+      { name: "매출원가", from: cur.revenue - cur.cogs, to: cur.revenue, kind: "cost", v: cur.cogs },
+      { name: "판관비", from: cur.revenue - cur.cogs - cur.sga, to: cur.revenue - cur.cogs, kind: "cost", v: cur.sga },
+      { name: "기타비용", from: k.op, to: k.op + cur.other_cost, kind: "cost", v: cur.other_cost },
+      { name: "영업이익", from: Math.min(0, k.op), to: Math.max(0, k.op), kind: k.op >= 0 ? "total" : "loss", v: k.op },
+    ];
+    const lo = Math.min(0, k.op), hi = cur.revenue;
+    const step = niceStep((hi - lo) / 4);
+    const min = Math.floor(lo / step) * step, max = Math.ceil((hi * 1.08) / step) * step;
+    const y = (v) => T + ph - ((v - min) / (max - min)) * ph;
+    const band = pw / steps.length, bw = Math.min(46, band * 0.58);
+    let s = "";
+    for (let v = min; v <= max; v += step) {
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--axis)" : "var(--grid)"}"/>`;
+      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${fmt(v)}</text>`;
+    }
+    steps.forEach((d, i) => {
+      const x = L + band * i + (band - bw) / 2;
+      const yt = y(d.to), yb = y(d.from), h = Math.max(yb - yt, 1);
+      const fill = d.kind === "total" ? "var(--green)" : d.kind === "loss" ? "var(--bad)" : "var(--cost)";
+      s += `<rect x="${x}" y="${yt}" width="${bw}" height="${h}" rx="3" fill="${fill}"/>`;
+      // 다음 막대로 이어지는 가는 선
+      if (i < steps.length - 1) {
+        const nextTop = i === 0 ? cur.revenue : d.from;
+        s += `<line x1="${x + bw}" x2="${x + band}" y1="${y(nextTop)}" y2="${y(nextTop)}" stroke="var(--axis)" stroke-dasharray="2 2"/>`;
+      }
+      const label = d.kind === "cost" ? `−${fmt(d.v)}` : fmt(d.v);
+      s += `<text x="${x + bw / 2}" y="${yt - 7}" text-anchor="middle" font-size="12" font-weight="700" fill="${d.kind === "cost" ? "var(--ink-2)" : "var(--ink)"}">${label}</text>`;
+      s += `<text x="${x + bw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="${d.kind === "cost" ? 400 : 700}">${d.name}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" fill="transparent"/>`;
+    });
+    svg.innerHTML = s;
+    svg.querySelectorAll(".hit").forEach((el) => {
+      const d = steps[+el.dataset.i];
+      const share = cur.revenue ? (Math.abs(d.v) / cur.revenue) * 100 : 0;
+      bindTip(el, `<b>${d.name}</b><br>${d.kind === "cost" ? "−" : ""}${fmt(d.v)}만원<br>매출의 ${fmt1(share)}%`);
+    });
+    $("wf-note").textContent = `${cur.month} · 매출 100원 중 ${fmt1(k.margin)}원이 남았어요`;
+  }
+
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const n = raw / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+  }
+
+  // 3. 손익분기 반원 게이지 (0~150%)
+  function drawGauge(cur) {
+    const k = calc(cur);
+    const MAXP = 150, cx = 150, cy = 150, R = 118, w = 22;
+    const ang = (p) => Math.PI * (1 - Math.min(Math.max(p, 0), MAXP) / MAXP); // 0% = 왼쪽, 150% = 오른쪽
+    const pt = (r, a) => `${cx + r * Math.cos(a)},${cy - r * Math.sin(a)}`;
+    const arc = (p0, p1, color) => {
+      const a0 = ang(p0), a1 = ang(p1);
+      return `<path d="M${pt(R, a0)} A${R},${R} 0 0 1 ${pt(R, a1)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="butt"/>`;
+    };
+    let s = arc(0, MAXP, "var(--track)");
+    s += arc(0, k.bep, k.bep >= 100 ? "var(--green)" : "var(--bad)");
+    // 눈금 0 / 50 / 100 / 150
+    [0, 50, 100, 150].forEach((p) => {
+      const a = ang(p);
+      s += `<line x1="${cx + (R - w / 2 - 4) * Math.cos(a)}" y1="${cy - (R - w / 2 - 4) * Math.sin(a)}" x2="${cx + (R + w / 2 + 4) * Math.cos(a)}" y2="${cy - (R + w / 2 + 4) * Math.sin(a)}" stroke="${p === 100 ? "var(--ink)" : "var(--axis)"}" stroke-width="${p === 100 ? 2 : 1}"/>`;
+      s += `<text x="${cx + (R + w / 2 + 16) * Math.cos(a)}" y="${cy - (R + w / 2 + 16) * Math.sin(a) + 4}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${p}%</text>`;
+    });
+    s += `<text x="${cx}" y="${cy - 30}" text-anchor="middle" font-size="34" font-weight="700" fill="var(--ink)">${fmt1(k.bep)}%</text>`;
+    s += `<text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="12" fill="var(--ink-2)">100%가 손익분기점</text>`;
+    $("gauge").innerHTML = s;
+
+    $("gauge-info").innerHTML = `손익분기점 매출 <b>${fmt(k.cost)}만원</b> (= 총비용)<br>이번 달 매출 <b>${fmt(cur.revenue)}만원</b>`;
+    const msg = $("gauge-msg");
+    msg.classList.toggle("bad", k.op < 0);
+    msg.innerHTML = k.op >= 0
+      ? `✓ 손익분기점보다 <b style="color:var(--green-ink)">${fmt(k.op)}만원</b> 더 벌어서 <b style="color:var(--green-ink)">흑자</b>예요.`
+      : `⚠ 손익분기점까지 <b style="color:var(--bad-ink)">${fmt(-k.op)}만원</b> 모자라서 <b style="color:var(--bad-ink)">적자</b>예요.`;
+  }
+
+  // 4. 비용 순위 표
+  function drawCosts(rows) {
+    rows = [...rows].sort((a, b) => b.amount - a.amount);
+    const total = rows.reduce((a, d) => a + d.amount, 0);
+    const max = rows.length ? rows[0].amount : 1;
+    const fixed = rows.filter((d) => d.cost_type === "고정").reduce((a, d) => a + d.amount, 0);
+    $("cost-body").innerHTML = rows.map((d) => {
+      const pct = total ? (d.amount / total) * 100 : 0;
+      return `<tr><td>${d.item}</td>` +
+        `<td><span class="tag ${d.cost_type === "고정" ? "fixed" : "var"}">${d.cost_type}</span></td>` +
+        `<td>${fmt(d.amount)}만원</td>` +
+        `<td><div class="share"><div class="bar"><div style="width:${(d.amount / max) * 100}%"></div></div><span>${fmt1(pct)}%</span></div></td></tr>`;
+    }).join("");
+    $("cost-foot").innerHTML = `<tr><td>합계</td><td style="font-weight:500;font-size:12px;color:var(--ink-2)">고정 ${fmt1(total ? (fixed / total) * 100 : 0)}%</td><td>${fmt(total)}만원</td><td>100%</td></tr>`;
+  }
+
+  // 5. 상품별 공헌이익률 (마이너스는 빨간색)
+  function drawMargins(rows) {
+    rows = [...rows].sort((a, b) => b.margin_rate - a.margin_rate);
+    const lo = Math.min(0, ...rows.map((d) => d.margin_rate));
+    const hi = Math.max(0, ...rows.map((d) => d.margin_rate));
+    const span = (hi - lo) || 1;
+    const zero = ((0 - lo) / span) * 100;
+    $("margin").innerHTML = rows.map((d, i) => {
+      const neg = d.margin_rate < 0;
+      const w = (Math.abs(d.margin_rate) / span) * 100;
+      const left = neg ? zero - w : zero;
+      const radius = neg ? "4px 0 0 4px" : "0 4px 4px 0";
+      return `<div class="mrow" data-i="${i}"><span class="name" title="${d.product}">${d.product}</span>` +
+        `<div class="track"><div class="fill" style="left:${left}%;width:${w}%;background:${neg ? "var(--bad)" : "var(--green)"};border-radius:${radius}"></div><div class="zero" style="left:${zero}%"></div></div>` +
+        `<span class="num ${neg ? "neg" : ""}">${fmt1(d.margin_rate)}%</span></div>`;
+    }).join("");
+    $("margin").querySelectorAll(".mrow").forEach((el) => {
+      const d = rows[+el.dataset.i];
+      bindTip(el, `<b>${d.product}</b><br>공헌이익률 ${fmt1(d.margin_rate)}%<br>${d.margin_rate < 0 ? "⚠ 팔수록 손해" : `100원 팔면 ${fmt1(d.margin_rate)}원 남음`}`);
+    });
+  }
+
+  load().catch((e) => showError(e.message || String(e)));
+</script>
+</body>
+</html>
