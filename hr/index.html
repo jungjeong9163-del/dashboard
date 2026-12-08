@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인사 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --purple: #7c3aed;
+    --purple-soft: #c4b5fd;
+    --purple-ink: #6d28d9;
+    --track: #eeeeee;
+    --bad-ink: #b3261e;
+    --good-ink: #006c10;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Pretendard, -apple-system, "Malgun Gothic", sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    padding: 32px 24px 48px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .back { display: inline-block; font-size: 13px; color: var(--ink-2); text-decoration: none; margin-bottom: 6px; }
+  .back:hover { color: var(--purple-ink); }
+  h1 { font-size: 26px; font-weight: 700; }
+  .sub { color: var(--ink-2); font-size: 14px; margin-top: 4px; }
+  .updated { color: var(--ink-2); font-size: 13px; }
+
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: 1.3fr 1fr 1fr 1fr; margin-bottom: 16px; }
+  .two { grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid #ececec;
+    border-radius: 14px;
+    padding: 20px 22px;
+    min-width: 0;
+  }
+  .label { font-size: 14px; color: var(--ink-2); font-weight: 500; }
+  .value { font-size: 30px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .value small { font-size: 16px; font-weight: 600; margin-left: 2px; }
+  .hero .value { font-size: 48px; }
+  .hint { font-size: 13px; color: var(--ink-2); margin-top: 8px; line-height: 1.5; }
+  .hint b { color: var(--purple-ink); }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; margin-top: 8px; }
+  .badge.ok { background: #e7f5ea; color: var(--good-ink); }
+  .badge.warn { background: #fdecea; color: var(--bad-ink); }
+  .io { display: flex; gap: 14px; margin-top: 10px; font-size: 14px; }
+  .io span { color: var(--ink-2); }
+  .io b { font-variant-numeric: tabular-nums; }
+
+  h2 { font-size: 17px; font-weight: 700; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
+  .card-head .note { font-size: 12px; color: var(--ink-2); }
+
+  svg { display: block; width: 100%; overflow: visible; }
+  svg text { font-family: inherit; }
+
+  /* 도넛 */
+  .donut-box { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .donut-box svg { width: 190px; height: 190px; flex: none; }
+  .legend-list { flex: 1; min-width: 180px; }
+  .legend-list .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; }
+  .legend-list .row + .row { border-top: 1px solid #f1f1f1; }
+  .legend-list i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .legend-list .name { flex: 1; }
+  .legend-list b { font-variant-numeric: tabular-nums; }
+  .legend-list .pct { color: var(--ink-2); font-size: 13px; width: 48px; text-align: right; }
+  .turnover { margin-top: 12px; background: #f5f1fe; border-radius: 10px; padding: 12px 14px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .turnover b { color: var(--purple-ink); font-size: 18px; }
+
+  /* 표 공통 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { font-size: 12px; font-weight: 600; color: var(--ink-2); text-align: right; padding: 8px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+  td { text-align: right; padding: 11px 8px; border-bottom: 1px solid #f1f1f1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td:first-child { font-weight: 600; }
+  tfoot td { font-weight: 700; border-top: 1px solid var(--axis); border-bottom: none; background: #fafafa; }
+  .pbar { width: 100%; min-width: 80px; height: 10px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .pbar > div { height: 100%; background: var(--purple); border-radius: 4px; }
+  td.barcell { width: 40%; }
+
+  /* 초과근무 히트맵 */
+  .ot-wrap { overflow-x: auto; }
+  .ot { border-collapse: separate; border-spacing: 3px; min-width: 300px; }
+  .ot th { text-align: center; border: none; padding: 6px 4px; }
+  .ot th:first-child { text-align: left; }
+  .ot td { text-align: center; border: none; border-radius: 4px; padding: 12px 4px; font-weight: 600; }
+  .ot td.dept { text-align: left; background: none; padding-left: 0; }
+  .scale { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); margin-top: 12px; }
+  .scale i { display: block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(124,58,237,.1), rgba(124,58,237,.95)); }
+
+  #tip {
+    position: fixed; pointer-events: none; z-index: 10;
+    background: #191919; color: #fff; font-size: 13px; line-height: 1.5;
+    padding: 8px 11px; border-radius: 8px; opacity: 0; transition: opacity .1s;
+    white-space: nowrap;
+  }
+  #error {
+    display: none; background: #fff4f4; border: 1px solid #f3c4c4; color: #8a1f1f;
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; font-size: 14px; line-height: 1.6;
+  }
+  #error code { background: #fde3e3; padding: 1px 5px; border-radius: 4px; }
+
+  @media (max-width: 960px) {
+    .kpis { grid-template-columns: 1fr 1fr 1fr; }
+    .hero { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    body { padding: 20px 14px 40px; }
+    .two, .kpis { grid-template-columns: 1fr; }
+    .hero .value { font-size: 40px; }
+    .value { font-size: 26px; }
+    .donut-box { justify-content: center; }
+    td.barcell { width: 30%; }
+    .ot th, .ot td { font-size: 12px; padding-left: 2px; padding-right: 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="../">← 전체 대시보드</a>
+      <h1>인사 대시보드</h1>
+      <p class="sub">인건비가 매출의 몇 %인가? 이번 달 몇 명 들어오고 나갔나? · 금액 단위: 만원 · Supabase에서 실시간으로 불러옵니다</p>
+    </div>
+    <p class="updated" id="updated">불러오는 중…</p>
+  </header>
+
+  <div id="error"></div>
+
+  <!-- 1. 위쪽 카드 4개 -->
+  <section class="grid kpis">
+    <div class="card hero">
+      <p class="label" id="k-head-label">재직 인원</p>
+      <p class="value" id="k-head">–</p>
+      <div class="io"><span>이번 달 입사 <b id="k-in">–</b></span><span>퇴사 <b id="k-out">–</b></span></div>
+    </div>
+    <div class="card">
+      <p class="label">인건비 비중</p>
+      <p class="value" id="k-ratio">–</p>
+      <span class="badge" id="k-ratio-b"></span>
+      <p class="hint">인건비 ÷ 매출</p>
+    </div>
+    <div class="card">
+      <p class="label">이직률</p>
+      <p class="value" id="k-turn">–</p>
+      <span class="badge" id="k-turn-b"></span>
+      <p class="hint" id="k-turn-h">퇴사 합계 ÷ 평균 인원</p>
+    </div>
+    <div class="card">
+      <p class="label">1인당 매출</p>
+      <p class="value" id="k-rpp">–</p>
+      <p class="hint" id="k-rpp-d">전월 대비 –</p>
+    </div>
+  </section>
+
+  <!-- 2·3. 월별 인원 + 근속 분포 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head"><h2>월별 재직 인원</h2><span class="note">이번 달만 진하게</span></div>
+      <svg id="chart-head" role="img" aria-label="월별 재직 인원 막대그래프"></svg>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>근속 분포</h2><span class="note">얼마나 오래 다닌 사람들인가</span></div>
+      <div class="donut-box">
+        <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="근속 기간별 인원 도넛"></svg>
+        <div class="legend-list" id="tenure-legend"></div>
+      </div>
+      <div class="turnover"><span id="turn-label">이직률</span><b id="turn-val">–</b></div>
+    </div>
+  </section>
+
+  <!-- 4·5. 부서별 표 + 초과근무 -->
+  <section class="grid two">
+    <div class="card">
+      <div class="card-head"><h2>부서별 인건비</h2><span class="note">인건비 큰 순</span></div>
+      <table>
+        <thead><tr><th>부서</th><th></th><th>인건비</th><th>인원</th></tr></thead>
+        <tbody id="dept-body"></tbody>
+        <tfoot id="dept-foot"></tfoot>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>부서별 초과근무</h2><span class="note">한 달 초과근무 시간별 인원 수</span></div>
+      <div class="ot-wrap"><table class="ot" id="ot"></table></div>
+      <div class="scale"><span>적음</span><i></i><span>많음</span></div>
+    </div>
+  </section>
+</div>
+
+<div id="tip"></div>
+
+<!-- Supabase 불러오기 (빌드·설치 없이 CDN으로) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // ▼ 창고 주소와 열쇠 (공개용 publishable 키 — 읽기 전용 보안이 켜져 있음)
+  const SUPABASE_URL = "https://gzzhnqdmssdustxzireu.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_SywP0XeO6iNSOIBrk9vKFQ_571OrWmo";
+
+  // ▼ 기준값 — 바꾸고 싶으면 이 숫자만 고치세요
+  const PAYROLL_LIMIT = 35;   // 인건비 비중 기준선 (% 이하가 정상)
+  const TURNOVER_TARGET = 12; // 이직률 목표 (% 이하가 정상)
+
+  const $ = (id) => document.getElementById(id);
+
+  let db = null;
+  if (typeof supabase !== "undefined") {
+    const { createClient } = supabase;
+    db = createClient(SUPABASE_URL, SUPABASE_KEY);
+  }
+
+  const fmt = (n) => Math.round(n).toLocaleString("ko-KR");
+  const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR");
+  const OT_BUCKETS = ["0h", "1-10", "11-20", "21-30", "30h+"];
+  const TENURE_COLORS = ["#4c1d95", "#7c3aed", "#a78bfa", "#c4b5fd", "#ddd6fe"];
+
+  const tip = $("tip");
+  function showTip(e, html) {
+    tip.innerHTML = html;
+    tip.style.opacity = 1;
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px";
+    tip.style.top = (e.clientY - tip.offsetHeight - 12) + "px";
+  }
+  function hideTip() { tip.style.opacity = 0; }
+  function bindTip(el, html) {
+    el.addEventListener("mousemove", (e) => showTip(e, html));
+    el.addEventListener("mouseleave", hideTip);
+  }
+
+  function showError(msg) {
+    const box = $("error");
+    box.style.display = "block";
+    box.innerHTML = `<b>숫자를 불러오지 못했어요.</b><br>오류 내용: <code>${msg}</code><br>` +
+      (msg.includes("permission denied")
+        ? "→ Supabase SQL Editor에서 <code>grant select on hr_monthly, hr_dept, hr_tenure, hr_overtime to anon;</code> 을 실행한 뒤 새로고침하세요."
+        : msg.includes("does not exist") || msg.includes("Could not find")
+        ? "→ 인사 표가 아직 없어요. 인사 SQL을 Supabase SQL Editor에서 먼저 실행하세요."
+        : "→ 이 빨간 상자 내용을 그대로 복사해서 Claude에게 보여 주세요.");
+    $("updated").textContent = "불러오기 실패";
+  }
+
+  async function load() {
+    if (!db) { showError("Supabase 도구를 불러오지 못했어요 (인터넷 연결을 확인하세요)"); return; }
+    const [m, d, t, o] = await Promise.all([
+      db.from("hr_monthly").select("*").order("sort_order", { ascending: true }),
+      db.from("hr_dept").select("*"),
+      db.from("hr_tenure").select("*").order("sort_order", { ascending: true }),
+      db.from("hr_overtime").select("*"),
+    ]);
+    const err = m.error || d.error || t.error || o.error;
+    if (err) { showError(err.message); return; }
+    if (!m.data.length) { showError("표에 숫자가 비어 있어요"); return; }
+
+    render(m.data, d.data, t.data, o.data);
+
+    const now = new Date();
+    $("updated").textContent = `업데이트 ${now.toLocaleDateString("ko-KR")} ${now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`;
+  }
+
+  // 이직률: 최근 12개월(데이터가 그보다 적으면 있는 만큼) 퇴사 합계 ÷ 평균 인원
+  function turnover(months) {
+    const recent = months.slice(-12);
+    const left = recent.reduce((a, d) => a + d.left_count, 0);
+    const avg = recent.reduce((a, d) => a + d.headcount, 0) / recent.length;
+    return { rate: avg ? (left / avg) * 100 : 0, left, avg, n: recent.length };
+  }
+
+  let cache = null;
+  window.addEventListener("resize", () => { if (cache) drawHead(cache); });
+
+  function render(months, depts, tenure, overtime) {
+    cache = months;
+    const to = turnover(months);
+    drawKpis(months, to);
+    drawHead(months);
+    drawTenure(tenure, to);
+    drawDepts(depts);
+    drawOvertime(overtime);
+  }
+
+  // 1. 카드 4개
+  function drawKpis(months, to) {
+    const cur = months[months.length - 1];
+    const prev = months.length > 1 ? months[months.length - 2] : null;
+
+    $("k-head-label").textContent = `재직 인원 (${cur.month})`;
+    $("k-head").innerHTML = `${fmt(cur.headcount)}<small>명</small>`;
+    $("k-in").textContent = `${fmt(cur.joined)}명`;
+    $("k-out").textContent = `${fmt(cur.left_count)}명`;
+
+    const ratio = cur.revenue ? (cur.payroll / cur.revenue) * 100 : 0;
+    $("k-ratio").innerHTML = `${fmt1(ratio)}<small>%</small>`;
+    const okR = ratio <= PAYROLL_LIMIT;
+    $("k-ratio-b").className = "badge " + (okR ? "ok" : "warn");
+    $("k-ratio-b").textContent = okR ? `✓ 기준선 ${PAYROLL_LIMIT}% 이하` : `⚠ 기준선 ${PAYROLL_LIMIT}% 초과`;
+
+    $("k-turn").innerHTML = `${fmt1(to.rate)}<small>%</small>`;
+    const okT = to.rate <= TURNOVER_TARGET;
+    $("k-turn-b").className = "badge " + (okT ? "ok" : "warn");
+    $("k-turn-b").textContent = okT ? `✓ 목표 ${TURNOVER_TARGET}% 이내` : `⚠ 목표 ${TURNOVER_TARGET}% 초과`;
+    $("k-turn-h").textContent = `최근 ${to.n}개월 퇴사 ${to.left}명 ÷ 평균 ${fmt1(to.avg)}명`;
+
+    const rpp = cur.headcount ? cur.revenue / cur.headcount : 0;
+    $("k-rpp").innerHTML = `${fmt1(rpp)}<small>만원</small>`;
+    if (prev && prev.headcount) {
+      const prpp = prev.revenue / prev.headcount, d = prpp ? ((rpp - prpp) / prpp) * 100 : 0;
+      $("k-rpp-d").innerHTML = `전월 ${fmt1(prpp)}만원 대비 <b style="color:${d >= 0 ? "var(--good-ink)" : "var(--bad-ink)"}">${d >= 0 ? "▲" : "▼"} ${fmt1(Math.abs(d))}%</b>`;
+    }
+  }
+
+  // 2. 월별 재직 인원 막대
+  function drawHead(months) {
+    const svg = $("chart-head");
+    const W = Math.max(280, svg.parentElement.clientWidth - 44), H = 250, L = 36, R = 10, T = 24, B = 30;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("height", H);
+    const pw = W - L - R, ph = H - T - B;
+    const top = Math.max(...months.map((d) => d.headcount));
+    const step = top <= 10 ? 2 : top <= 30 ? 5 : 10;
+    const max = Math.ceil((top * 1.12) / step) * step;
+    const y = (v) => T + ph - (v / max) * ph;
+    const band = pw / months.length, bw = Math.min(38, band * 0.55);
+    let s = "";
+    for (let v = 0; v <= max; v += step) {
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--axis)" : "var(--grid)"}"/>`;
+      s += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${v}</text>`;
+    }
+    months.forEach((d, i) => {
+      const isCur = i === months.length - 1;
+      const x = L + band * i + (band - bw) / 2, yb = y(0), yt = y(d.headcount), r = Math.min(4, (yb - yt) / 2);
+      s += `<path d="M${x},${yb} V${yt + r} Q${x},${yt} ${x + r},${yt} H${x + bw - r} Q${x + bw},${yt} ${x + bw},${yt + r} V${yb} Z" fill="${isCur ? "var(--purple)" : "var(--purple-soft)"}"/>`;
+      s += `<text x="${x + bw / 2}" y="${yt - 7}" text-anchor="middle" font-size="12" font-weight="${isCur ? 700 : 500}" fill="${isCur ? "var(--ink)" : "var(--ink-2)"}">${d.headcount}</text>`;
+      s += `<text x="${x + bw / 2}" y="${H - 9}" text-anchor="middle" font-size="12" fill="${isCur ? "var(--ink)" : "var(--ink-2)"}" font-weight="${isCur ? 700 : 400}">${d.month}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" fill="transparent"/>`;
+    });
+    svg.innerHTML = s;
+    svg.querySelectorAll(".hit").forEach((el) => {
+      const d = months[+el.dataset.i];
+      bindTip(el, `<b>${d.month}</b><br>재직 ${d.headcount}명<br>입사 ${d.joined}명 · 퇴사 ${d.left_count}명<br>인건비 ${fmt(d.payroll)}만원`);
+    });
+  }
+
+  // 3. 근속 분포 도넛
+  function drawTenure(rows, to) {
+    const total = rows.reduce((a, d) => a + d.count, 0);
+    const R = 80, r = 54, C = 100, gap = 0.02;
+    let a0 = -Math.PI / 2, s = "";
+    const pt = (rad, ang) => `${C + rad * Math.cos(ang)},${C + rad * Math.sin(ang)}`;
+    rows.forEach((d, i) => {
+      const frac = total ? d.count / total : 0;
+      const a1 = a0 + frac * Math.PI * 2, s0 = a0 + gap / 2, s1 = a1 - gap / 2;
+      const large = s1 - s0 > Math.PI ? 1 : 0;
+      if (frac > 0) s += `<path class="hit" data-i="${i}" d="M${pt(R, s0)} A${R},${R} 0 ${large} 1 ${pt(R, s1)} L${pt(r, s1)} A${r},${r} 0 ${large} 0 ${pt(r, s0)} Z" fill="${TENURE_COLORS[i % TENURE_COLORS.length]}"/>`;
+      a0 = a1;
+    });
+    s += `<text x="100" y="96" text-anchor="middle" font-size="13" fill="var(--ink-2)">총 인원</text>`;
+    s += `<text x="100" y="121" text-anchor="middle" font-size="24" font-weight="700" fill="var(--ink)">${fmt(total)}명</text>`;
+    $("donut").innerHTML = s;
+    $("donut").querySelectorAll(".hit").forEach((el) => {
+      const d = rows[+el.dataset.i];
+      bindTip(el, `<b>${d.bucket}</b><br>${d.count}명 (${fmt1(total ? (d.count / total) * 100 : 0)}%)`);
+    });
+    $("tenure-legend").innerHTML = rows.map((d, i) =>
+      `<div class="row"><i style="background:${TENURE_COLORS[i % TENURE_COLORS.length]}"></i><span class="name">${d.bucket}</span><b>${d.count}명</b><span class="pct">${fmt1(total ? (d.count / total) * 100 : 0)}%</span></div>`).join("");
+    $("turn-label").textContent = `이직률 (최근 ${to.n}개월)`;
+    $("turn-val").textContent = `${fmt1(to.rate)}%`;
+  }
+
+  // 4. 부서별 표
+  function drawDepts(rows) {
+    rows = [...rows].sort((a, b) => b.payroll - a.payroll);
+    const max = rows.length ? rows[0].payroll : 1;
+    const sumP = rows.reduce((a, d) => a + d.payroll, 0), sumH = rows.reduce((a, d) => a + d.headcount, 0);
+    $("dept-body").innerHTML = rows.map((d) =>
+      `<tr><td>${d.dept}</td><td class="barcell"><div class="pbar"><div style="width:${(d.payroll / max) * 100}%"></div></div></td>` +
+      `<td>${fmt(d.payroll)}만원</td><td>${fmt(d.headcount)}명</td></tr>`).join("");
+    $("dept-foot").innerHTML = `<tr><td>합계</td><td></td><td>${fmt(sumP)}만원</td><td>${fmt(sumH)}명</td></tr>`;
+    $("dept-body").querySelectorAll("tr").forEach((tr, i) => {
+      const d = rows[i];
+      bindTip(tr, `<b>${d.dept}</b><br>인건비 ${fmt(d.payroll)}만원 (${fmt1(sumP ? (d.payroll / sumP) * 100 : 0)}%)<br>1인당 ${fmt1(d.headcount ? d.payroll / d.headcount : 0)}만원`);
+    });
+  }
+
+  // 5. 부서별 초과근무 (많을수록 진하게)
+  function drawOvertime(rows) {
+    const depts = [], cell = {};
+    rows.forEach((d) => {
+      if (!cell[d.dept]) { cell[d.dept] = {}; depts.push(d.dept); }
+      cell[d.dept][d.bucket] = d.count;
+    });
+    const top = Math.max(...rows.map((d) => d.count), 1);
+    let h = `<tr><th>부서</th>${OT_BUCKETS.map((b) => `<th>${b}</th>`).join("")}</tr>`;
+    depts.forEach((dp) => {
+      h += `<tr><td class="dept">${dp}</td>`;
+      OT_BUCKETS.forEach((b) => {
+        const v = cell[dp][b];
+        if (v === undefined) { h += `<td style="background:#f3f3f3"></td>`; return; }
+        const a = 0.1 + 0.85 * (v / top);
+        h += `<td data-d="${dp}" data-b="${b}" style="background:rgba(124,58,237,${a.toFixed(2)});color:${a > 0.55 ? "#fff" : "var(--ink)"}">${v}</td>`;
+      });
+      h += `</tr>`;
+    });
+    $("ot").innerHTML = h;
+    $("ot").querySelectorAll("td[data-d]").forEach((el) => {
+      const v = cell[el.dataset.d][el.dataset.b];
+      bindTip(el, `<b>${el.dataset.d}</b><br>초과근무 ${el.dataset.b === "0h" ? "없음" : el.dataset.b === "30h+" ? "30시간 넘음" : el.dataset.b + "시간"}: ${v}명`);
+    });
+  }
+
+  load().catch((e) => showError(e.message || String(e)));
+</script>
+</body>
+</html>
